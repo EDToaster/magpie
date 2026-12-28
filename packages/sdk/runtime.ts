@@ -142,9 +142,12 @@ export class Runtime {
     }
   }
 
-  close() {
-    this.closed = true;
+  clear() {
     for (const entry of this.cache.values()) entry.cancel?.();
     this.cache.clear();
+  }
+  close() {
+    this.closed = true;
+    this.clear();
   }
 }

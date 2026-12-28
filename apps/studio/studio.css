@@ -152,6 +152,74 @@
   border-bottom: 1px solid var(--line);
   margin: 13px 0 4px;
 }
+.studio .accounts {
+  border-block: 1px solid var(--line);
+  margin-top: 14px;
+  padding: 12px 0;
+}
+.studio .accounts summary {
+  cursor: pointer;
+  color: var(--mint);
+  font-weight: 450;
+  list-style: inside;
+}
+.studio .accounts summary:focus-visible {
+  outline: 1px solid var(--mint);
+}
+.studio .accounts fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.studio .accounts .line {
+  flex-wrap: wrap;
+  min-height: 0;
+  gap: 6px;
+  margin-top: 10px;
+  border: 0;
+}
+.studio .accounts .line input {
+  flex: 1;
+  width: 125px;
+}
+.studio .accounts button {
+  background: #213a36;
+  color: var(--mint);
+  padding-inline: 12px;
+}
+.studio .accounts .quiet {
+  color: var(--subtle);
+  background: transparent;
+}
+.studio .accounts .account {
+  margin-top: 14px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+}
+.studio .accounts .account strong {
+  font-weight: 500;
+  flex: 1;
+}
+.studio .accounts small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.studio .accounts input[type="file"] {
+  width: 100%;
+  font-size: 12px;
+  margin: 10px 0;
+}
+.studio .accounts label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+}
+.studio .accounts input[type="checkbox"] {
+  accent-color: var(--mint);
+}
 .studio .tabs button {
   min-height: 42px;
   font-size: 14px;

@@ -76,4 +76,4 @@ The first command runs unit tests, strict TypeScript and the Vite build. The bro
 
 ## Still to build
 
-Authenticated management, in-app Google authorization, device pairing, enrollment, a Rust agent and a vision pipeline are still ahead. The [hardware checklist](docs/hardware.md#bench-checklist) describes how to test a physical mirror.
+[Google Calendar setup](docs/gcal.md) supports pairing a trusted browser and connecting two accounts to one resident. General Studio editing is not authenticated. A Rust agent and vision pipeline are still ahead. The [hardware checklist](docs/hardware.md#bench-checklist) describes how to test a physical mirror.

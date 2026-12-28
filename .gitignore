@@ -5,6 +5,10 @@
 /local/
 /data/
 /secrets/
+client_secret*.json
+**/calendar/**/accounts.bin
+**/calendar/**/key
+**/calendar/**/pair.json
 /captures/
 /enrollment/
 /household.json

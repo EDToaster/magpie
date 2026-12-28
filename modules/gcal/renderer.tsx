@@ -4,10 +4,13 @@ import type { Agenda } from "./manifest";
 const capacity = { glance: 1, compact: 2, standard: 4, expanded: 6, focus: 6 };
 export const Renderer: Component<Agenda> = ({ data, variant }) => (
   <>
-    <h1>{data.title}</h1>
+    <h1>
+      {data.title}
+      {data.partial ? " · Partial" : ""}
+    </h1>
     {data.rows.length ? (
       <ol>
-        {data.rows.slice(0, capacity[variant]).map(({ when, dateTime, label }, index) => (
+        {data.rows.slice(0, capacity[variant]).map(({ when, dateTime, label, source }, index) => (
           <li key={index}>
             <time dateTime={dateTime} style={{ marginRight: "0.5em" }}>
               {when}
@@ -20,6 +23,7 @@ export const Renderer: Component<Agenda> = ({ data, variant }) => (
                   : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }
               }
             >
+              {source && <small style={{ opacity: 0.7 }}>{source} · </small>}
               {label}
             </span>
           </li>

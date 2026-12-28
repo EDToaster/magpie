@@ -44,6 +44,8 @@ const events = z.object({
   items: z.array(
     z.object({
       status: z.string().optional(),
+      visibility: z.string().optional(),
+      iCalUID: z.string().optional(),
       summary: z.string().optional(),
       start: z.union([
         z.object({ date: z.iso.date() }),
@@ -53,7 +55,7 @@ const events = z.object({
   ),
 });
 
-async function request<T>(
+export async function request<T>(
   url: URL | string,
   init: RequestInit,
   schema: z.ZodType<T>,
@@ -85,82 +87,143 @@ export function gcalConfigured(audience: Audience): boolean {
   return Boolean(connection(audience));
 }
 
-export const provider: Provider<Config, Agenda> = {
-  refreshMs: 5 * 60_000,
-  expireMs: 15 * 60_000,
-  async load(config, ctx) {
-    if (ctx.audience !== "alex" && ctx.audience !== "sam") throw new Error("Resident required");
-    if (ctx.mode !== "live") return sample(config, ctx);
-    if (ctx.preview) return { title: "Google Calendar", state: "preview", rows: [] };
-    const binding = connection(ctx.audience);
-    if (!binding) return { title: "Google Calendar", state: "disconnected", rows: [] };
-    const { client_id, client_secret, refresh_token, id } = binding;
-    const signal = AbortSignal.any([ctx.signal, AbortSignal.timeout(8_000)]);
-    signal.throwIfAborted();
-    const { access_token } = await request(
-      "https://oauth2.googleapis.com/token",
-      {
-        method: "POST",
-        signal,
-        body: new URLSearchParams({
-          grant_type: "refresh_token",
-          client_id,
-          client_secret,
-          refresh_token,
-        }),
-      },
-      token,
-      "Google Calendar authorization failed",
-    );
-
-    const url = new URL(
-      "https://www.googleapis.com/calendar/v3/calendars/" + encodeURIComponent(id) + "/events",
-    );
-    url.search = new URLSearchParams({
-      timeMin: ctx.now.toISOString(),
-      timeZone: ctx.timeZone,
-      singleEvents: "true",
-      orderBy: "startTime",
-      showDeleted: "false",
-      maxResults: String(config.limit),
-      fields: "items(status,summary,start(date,dateTime))",
-    }).toString();
-    const { items } = await request(
-      url,
-      {
-        signal,
-        headers: { Authorization: "Bearer " + access_token },
-      },
-      events,
-      "Google Calendar events unavailable",
-    );
-
-    const date = new Intl.DateTimeFormat("sv-SE", { timeZone: ctx.timeZone });
-    const time = new Intl.DateTimeFormat("en-US", {
-      timeZone: ctx.timeZone,
-      hourCycle: config.hourCycle === 12 ? "h12" : "h23",
-      hour: config.hourCycle === 12 ? "numeric" : "2-digit",
-      minute: "2-digit",
-    });
-    const today = date.format(ctx.now);
-    const rows = items
-      .filter((item) => item.status !== "cancelled")
-      .slice(0, config.limit)
-      .map(({ start, summary }) => {
-        // All-day dates are civil dates, not instants at UTC midnight.
-        const allDay = "date" in start;
-        const dateTime = allDay ? start.date : start.dateTime;
-        const day = allDay ? dateTime : date.format(new Date(dateTime));
-        const hour = allDay ? "All day" : time.format(new Date(dateTime));
-        const when = day < today ? "Ongoing" : day === today ? hour : day.slice(5) + " · " + hour;
-        const label = summary?.replace(/[\p{Cc}\p{Bidi_Control}]/gu, " ").trim() || "Busy";
-        return {
-          when,
-          dateTime,
-          label:
-            label.length > 80 ? label.slice(0, 79).replace(/[\uD800-\uDBFF]$/, "") + "…" : label,
-        };
-      });
-    return { title: "On your calendar", rows };
-  },
+export type CalendarSource = {
+  client_id: string;
+  client_secret: string;
+  refresh_token: string;
+  ids: string[];
+  source?: "Personal" | "Work";
 };
+
+export async function refresh(source: CalendarSource, signal: AbortSignal) {
+  const { client_id, client_secret, refresh_token } = source;
+  const { access_token } = await request(
+    "https://oauth2.googleapis.com/token",
+    {
+      method: "POST",
+      signal,
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        client_id,
+        client_secret,
+        refresh_token,
+      }),
+    },
+    token,
+    "Google Calendar authorization failed",
+  );
+  return access_token;
+}
+
+export function calendarProvider(
+  resolve: (resident: "alex" | "sam") => CalendarSource[],
+): Provider<Config, Agenda> {
+  return {
+    refreshMs: 5 * 60_000,
+    expireMs: 15 * 60_000,
+    async load(config, ctx) {
+      if (ctx.audience !== "alex" && ctx.audience !== "sam") throw new Error("Resident required");
+      if (ctx.mode !== "live") return sample(config, ctx);
+      if (ctx.preview) return { title: "Google Calendar", state: "preview", rows: [] };
+      const sources = resolve(ctx.audience);
+      if (!sources.length) return { title: "Google Calendar", state: "disconnected", rows: [] };
+      const signal = AbortSignal.any([ctx.signal, AbortSignal.timeout(8_000)]);
+      signal.throwIfAborted();
+      const results = await Promise.all(
+        sources.map(async (source) => {
+          const access = refresh(source, signal);
+          return Promise.allSettled(
+            source.ids.map(async (id) => {
+              const access_token = await access;
+              const url = new URL(
+                "https://www.googleapis.com/calendar/v3/calendars/" +
+                  encodeURIComponent(id) +
+                  "/events",
+              );
+              url.search = new URLSearchParams({
+                timeMin: ctx.now.toISOString(),
+                timeZone: ctx.timeZone,
+                singleEvents: "true",
+                orderBy: "startTime",
+                showDeleted: "false",
+                maxResults: String(config.limit),
+                fields: "items(status,summary,start(date,dateTime),iCalUID,visibility)",
+              }).toString();
+              const { items } = await request(
+                url,
+                {
+                  signal,
+                  headers: { Authorization: "Bearer " + access_token },
+                },
+                events,
+                "Google Calendar events unavailable",
+              );
+              return items.map((item) => ({ ...item, source: source.source }));
+            }),
+          );
+        }),
+      );
+      const responses = results.flat();
+      const successful = responses.filter((r) => r.status === "fulfilled");
+      if (!successful.length)
+        throw (
+          responses.find((r) => r.status === "rejected")?.reason ?? Error("No calendar selected")
+        );
+      const partial = successful.length !== responses.length;
+      const date = new Intl.DateTimeFormat("sv-SE", { timeZone: ctx.timeZone });
+      const time = new Intl.DateTimeFormat("en-US", {
+        timeZone: ctx.timeZone,
+        hourCycle: config.hourCycle === 12 ? "h12" : "h23",
+        hour: config.hourCycle === 12 ? "numeric" : "2-digit",
+        minute: "2-digit",
+      });
+      const today = date.format(ctx.now);
+      // Use local civil dates for all-day items, absolute times for timed items.
+      const items = successful.flatMap((r) => r.value);
+      const key = (item: (typeof items)[number]) =>
+        "date" in item.start ? item.start.date : Date.parse(item.start.dateTime);
+      const ordering = (item: (typeof items)[number]) =>
+        "date" in item.start
+          ? item.start.date
+          : date.format(new Date(item.start.dateTime)) + "T" + Date.parse(item.start.dateTime);
+      // If either copy is private, redact both regardless of account order.
+      const unique = new Map<string | number, (typeof items)[number]>();
+      for (const [index, item] of items.entries()) {
+        if (item.status === "cancelled") continue;
+        const occurrence = item.iCalUID ? JSON.stringify([item.iCalUID, key(item)]) : index;
+        const previous = unique.get(occurrence);
+        if (!previous) unique.set(occurrence, item);
+        else if (item.visibility === "private" || item.visibility === "confidential")
+          previous.visibility = "private";
+      }
+      const rows = [...unique.values()]
+        .sort((a, b) => ordering(a).localeCompare(ordering(b)))
+        .slice(0, config.limit)
+        .map(({ start, summary, visibility, source }) => {
+          // All-day dates are civil dates, not instants at UTC midnight.
+          const allDay = "date" in start;
+          const dateTime = allDay ? start.date : start.dateTime;
+          const day = allDay ? dateTime : date.format(new Date(dateTime));
+          const hour = allDay ? "All day" : time.format(new Date(dateTime));
+          const when = day < today ? "Ongoing" : day === today ? hour : day.slice(5) + " · " + hour;
+          const label =
+            visibility === "private" || visibility === "confidential"
+              ? "Busy"
+              : summary?.replace(/[\p{Cc}\p{Bidi_Control}]/gu, " ").trim() || "Busy";
+          return {
+            source,
+            when,
+            dateTime,
+            label:
+              label.length > 80 ? label.slice(0, 79).replace(/[\uD800-\uDBFF]$/, "") + "…" : label,
+          };
+        });
+      return { title: "On your calendar", rows, partial };
+    },
+  };
+}
+
+export const provider = calendarProvider((resident) => {
+  const value = connection(resident);
+  return value ? [{ ...value, ids: [value.id] }] : [];
+});

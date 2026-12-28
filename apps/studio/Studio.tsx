@@ -37,6 +37,7 @@ import {
   newId,
 } from "./Editors";
 import "./studio.css";
+import { CalendarAccounts } from "./CalendarAccounts";
 
 type Props = {
   profiles: readonly Audience[];
@@ -297,6 +298,7 @@ function Workspace({
             Google Calendar is unavailable. Live events require a calendar connection on the mirror.
           </p>
         )}
+      {data.calendarSetup && <CalendarAccounts />}
       <div className="tabs" role="group" aria-label="Customize">
         {tabs.map((t) => (
           <button key={t} aria-pressed={tab === t} onClick={() => change(t)}>

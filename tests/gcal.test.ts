@@ -73,7 +73,7 @@ it("requests only calendar fields needed and preserves local days across UTC mid
   expect(get?.headers).toEqual({ Authorization: "Bearer access" });
   expect(String(url)).toContain("/work%40example.test/events?");
   expect((url as URL).searchParams.get("fields")).toBe(
-    "items(status,summary,start(date,dateTime))",
+    "items(status,summary,start(date,dateTime),iCalUID,visibility)",
   );
   expect(result.rows.map((row) => row.when)).toEqual(["All day", "7:30 PM", "05-13 · All day"]);
   expect(result.rows[0].label).toBe("Busy");

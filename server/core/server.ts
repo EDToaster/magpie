@@ -11,20 +11,34 @@ import { Runtime } from "../../packages/sdk/runtime";
 import { registry } from "../../modules/registry";
 import { providers } from "../../modules/providers";
 import type { HomeConfig } from "./home";
+import { registerCalendars, deviceId, type CalendarSetup } from "../calendar/routes";
+import { calendarProvider } from "../../modules/gcal/provider";
 
 export async function createServer({
   database,
   proxy = false,
   serve = true,
   home,
+  calendar,
 }: {
   database: string;
   proxy?: boolean;
   serve?: boolean;
   home?: HomeConfig;
+  calendar?: CalendarSetup;
 }) {
+  if (calendar && (!home || proxy)) throw Error("Calendar pairing requires a private household");
   if (proxy && home) throw new Error("Preview must not serve household settings");
   const server = Fastify();
+  if (calendar)
+    server.addHook("onRequest", async (_, reply) => {
+      reply.header(
+        "Content-Security-Policy",
+        "frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+      );
+      reply.header("Referrer-Policy", "no-referrer");
+      reply.header("X-Content-Type-Options", "nosniff");
+    });
   const store = openStore(database, home?.profiles);
   type Client = { session: Session; household: string; settings: Settings; last?: string };
   const clients = new Map<WebSocket, Client>();
@@ -35,16 +49,47 @@ export async function createServer({
       return;
     }
     const snapshot = client.session.snapshot(client.settings);
+    if (calendar && snapshot.audience === calendar.resident) snapshot.calendarSetup = true;
     const signature = JSON.stringify({ ...snapshot, revision: 0 });
     if (force || signature !== client.last) {
       client.last = signature;
       socket.send(JSON.stringify(snapshot));
     }
   }
+  const vault =
+    calendar &&
+    registerCalendars(server, calendar, (connected) => {
+      runtime.clear();
+      const settings = store.load("home");
+      const modules = settings[calendar.resident].modules;
+      if (connected && !modules.some((m) => m.kind === "gcal") && modules.length < 12) {
+        modules.push({
+          id: "agenda-" + crypto.randomUUID().slice(0, 8),
+          kind: "gcal",
+          priority: 50,
+          enabled: true,
+          pinned: false,
+          options: { limit: 5, hourCycle: 24 },
+        });
+        settings.revision++;
+        store.save("home", settings);
+      }
+      for (const [socket, client] of clients) {
+        client.settings = settings;
+        send(socket, client, true);
+      }
+    });
   // Refresh the current encounter, never replay an old provider's snapshot.
   const runtime = new Runtime({
     registry,
-    providers,
+    providers: vault
+      ? {
+          ...providers,
+          gcal: calendarProvider((resident) =>
+            resident === calendar?.resident ? vault.sources() : [],
+          ),
+        }
+      : providers,
     onChange(household) {
       for (const [socket, client] of clients)
         if (client.household === household) send(socket, client);
@@ -67,6 +112,10 @@ export async function createServer({
 
   server.get("/session", { websocket: true }, (socket, request) => {
     const { origin, host } = request.headers;
+    if (calendar && (host !== new URL(calendar.origin).host || origin !== calendar.origin)) {
+      socket.close(1008, "Expected private origin");
+      return;
+    }
     if (!proxy && origin && origin !== "http://" + host && origin !== "https://" + host) {
       socket.close(1008, "Expected same origin");
       return;
@@ -80,7 +129,19 @@ export async function createServer({
       : home
         ? "home"
         : "local";
-    const session = new Session(runtime, household, proxy, home);
+    const device = deviceId(request.headers.cookie);
+    const session: Session = new Session(
+      runtime,
+      household,
+      proxy,
+      home,
+      vault
+        ? (): boolean =>
+            session.audience === calendar?.resident &&
+            vault.access(device).display &&
+            vault.sources().length > 0
+        : undefined,
+    );
     if ((request.query as { reconnect?: string }).reconnect === "1")
       session.selectAudience("guest");
     const client: Client = { session, household, settings: store.load(household) };

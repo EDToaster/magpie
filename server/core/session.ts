@@ -40,6 +40,7 @@ export class Session {
     private householdId: string,
     private preview = false,
     private home?: HomeConfig,
+    private calendarAccess?: () => boolean,
   ) {
     if (home) {
       this.period = "live";
@@ -124,7 +125,12 @@ export class Session {
       audience === "guest" || audience === "shared"
         ? publicProfiles[this.home ? "guest" : audience]
         : settings[audience].modules;
-    const enabled = modules.filter((m) => m.enabled && (resident || registry.get(m.kind).public));
+    const enabled = modules.filter(
+      (m) =>
+        m.enabled &&
+        (resident || registry.get(m.kind).public) &&
+        (m.kind !== "gcal" || !this.calendarAccess || this.calendarAccess()),
+    );
     const view = profile?.views.find((v) => v.id === this.selected);
     if (!view) this.selected = null;
     if (!enabled.some((m) => m.id === this.focus)) this.focus = null;

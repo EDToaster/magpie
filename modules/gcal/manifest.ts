@@ -7,6 +7,7 @@ const config = z.strictObject({
 });
 const data = z.strictObject({
   title: z.string().max(64),
+  partial: z.boolean().optional(),
   state: z.enum(["preview", "disconnected"]).optional(),
   rows: z
     .array(
@@ -14,6 +15,7 @@ const data = z.strictObject({
         when: z.string().max(32),
         dateTime: z.string().max(40),
         label: z.string().max(80),
+        source: z.enum(["Personal", "Work"]).optional(),
       }),
     )
     .max(6),
