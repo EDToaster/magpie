@@ -15,6 +15,7 @@ The test for a good layout is whether someone can trace the LCD rectangle from t
 | State | Visible behavior | Exit |
 | --- | --- | --- |
 | Rest | Black glass, no status light or controls | Local presence |
+| Server unavailable while awake | Centered connection error, no old content or sensing loop | Fresh server snapshot or local sleep |
 | Sensing or profile loading | One organic shape blooms near the center. No spinner, text, or fixed minimum duration. | Profile ready, timeout to guest, or departure |
 | Reveal | The shape breaks into light as content resolves into place. A fast result can interrupt the bloom. | The light disappears completely |
 | Reading | Only the chosen information, with no reserved space for the blob | Data update, changed audience or departure |

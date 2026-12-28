@@ -21,6 +21,7 @@ The [prototype](client/prototype/) is a standalone browser demo with two fiction
 | Start here | What you'll find |
 | --- | --- |
 | [System architecture](docs/architecture.md) | What runs on the mirror and the home server, how wake-up works, how to measure it |
+| [Runtime boundaries and outages](docs/decisions/002-runtimes-and-availability.md) | Language choices, server authority and what happens when the server goes away |
 | [Module SDK and adaptive views](docs/decisions/001-module-sdk.md) | Accepted decision: module boundaries, shared presentation, pins, ranking and manual navigation |
 | [Profiles and modules](docs/configuration.md) | How two people can choose different features without designing separate interfaces |
 | [Example household](examples/household.json) · [schema](contracts/household.schema.json) | A proposed, machine-checkable configuration for two residents, guests and groups |
@@ -29,4 +30,4 @@ The [prototype](client/prototype/) is a standalone browser demo with two fiction
 
 This repository will hold the browser and device agent under `client/`, the household service under `server/`, and versioned formats shared between them under `contracts/`. Keep the hardware adapters replaceable so a laptop can exercise the same display logic as the mirror.
 
-Start with one end-to-end software test: simulate an approach, switch between two genuinely different module lists, then disconnect the service. The display should return to public information or black without exposing the previous person's agenda. The [hardware checklist](docs/hardware.md#bench-checklist) can wait for the actual unit.
+Start with one end-to-end software test: simulate an approach, switch between two genuinely different module lists, then disconnect the service. An awake display should remove the agenda and show a connection error until it receives a fresh server snapshot. The [hardware checklist](docs/hardware.md#bench-checklist) can wait for the actual unit.

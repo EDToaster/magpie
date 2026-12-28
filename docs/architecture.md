@@ -9,17 +9,17 @@ This is the target design. Only the [browser motion study](../client/prototype/)
 | Component | Owns | Does not own |
 | --- | --- | --- |
 | Device agent, `client/agent` | Camera capture, rotation, presence events, optional radar, brightness and backlight controls, kiosk supervision | Calendar access, enrollment records, identity decisions |
-| Kiosk, `client/display` | A resident browser, local animation, clock, layout, current display snapshot, guest fallback and input feedback | Camera drivers, provider secrets, independent network calls per widget |
+| Kiosk, `client/display` | A resident browser, local animation, clock, layout, current display snapshot, offline error and input feedback | Camera drivers, provider secrets, independent network calls per widget |
 | Household service, `server/` | Device pairing, recognition, profile selection, configuration, provider sync, data freshness and snapshot generation | Drawing individual frames or driving pins remotely |
 | Management UI, `client/studio` | Previewing and editing profiles from a phone or computer, manual override, enrollment, diagnostics | Rendering settings, forms or debug chrome on the glass |
 
 A browser lets us iterate on the same renderer on a laptop and the Pi. A small native agent keeps hardware access independent of browser permissions and rendering load. Consider a native renderer only if measurements show the kiosk cannot sustain readable transitions after reducing effects.
 
-Candidate stack: Chromium in kiosk mode, TypeScript with Vite and React for display and settings, CSS transforms plus a bounded Canvas for motion, and a Python service with FastAPI, SQLite and OpenCV. Start recognition with YuNet detection and SFace matching on CPU. These are candidates, not dependencies of the prototype.
+[ADR 002](decisions/002-runtimes-and-availability.md) specifies TypeScript for the UI, application server and SDK, Rust for device hardware and Python for vision experiments. A production Rust vision service is conditional on measurements. Chromium, React, Vite, Node.js and OpenCV are implementation choices, not protocol requirements.
 
 ## One encounter
 
-1. **Idle.** Keep the browser, LAN connections and recognition models warm. Refresh calendar, weather and other providers in the background. Precompute display-safe snapshots on the server. Keep a nonpersonal fallback in the browser. Blank the backlight where supported.
+1. **Idle.** Keep the browser, LAN connections and recognition models warm. Refresh calendar, weather and other providers in the background. Precompute display-safe snapshots on the server. Keep the error screen in the browser bundle. Blank the backlight where supported.
 2. **Approach.** The agent creates a new encounter ID and immediately cues the local browser and backlight in parallel. Send a presence event and the freshest usable, correctly rotated image to the service. When camera motion is the trigger, reuse that frame.
 3. **Choose.** The server detects faces, compares candidates against enrolled residents and resolves a profile or a neutral view. Send the selected snapshot immediately. No provider request belongs on this path.
 4. **Show.** The browser checks the encounter ID and revision, then swaps the entire view atomically. Interrupt the [sensing animation](display.md) as soon as data is ready. Continue sampling at a lower rate to catch a handoff.
@@ -63,7 +63,7 @@ Example server-to-display message, abridged to a single public module:
 }
 ```
 
-Reject a result from an earlier encounter even if it arrives after a new wake. A late provider update must match the active profile and configuration revision. On heartbeat expiry, clear resident content and fall back to guest or black. When just one integration fails, expire or omit its output without blocking the rest of the view. See [configuration](configuration.md) for module boundaries.
+Reject a result from an earlier encounter even if it arrives after a new wake. A late provider update must match the active profile and configuration revision. On disconnect or heartbeat expiry, discard the display snapshot. Show a centered error if awake, stay black if asleep and retry until a fresh snapshot arrives. A guest is an online audience, not an outage fallback. When just one integration fails, expire or omit its output without blocking the rest of the view. See [configuration](configuration.md) for module boundaries.
 
 Keep provider credentials, face templates and raw images off the display. Process frames in memory and discard them by default. Make enrollment and removal explicit, support a physical camera cover or disable switch, and keep logs free of calendar text and images. Authenticate settings and enrollment separately from profile selection.
 

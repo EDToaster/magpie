@@ -50,5 +50,5 @@ Aim to leave the controller, browser and capture path warm while switching just 
 - [ ] Measure the active rectangle within the glass. The [frame is about 1336 × 536 mm](https://lemon.glass/docs/mirror/hardware/) and only about two-thirds of its long axis is illuminated. Check both landscape orientations, overscan and where a person naturally stands.
 - [ ] Verify camera framing, image rotation and exposure with the actual glass, both bright and dim. Compare camera-only wake and sensor placement.
 - [ ] Run the [latency and recognition matrix](architecture.md#latency-budget-and-validation) while the browser animates and the server is busy. Record dropped frames, memory pressure, thermal behavior, wake power and idle power.
-- [ ] Disconnect the network and cover the camera. Confirm a public fallback, no lingering agenda, and recovery without a reboot.
+- [ ] Disconnect the network. Check for a connection error, no lingering agenda and automatic recovery. Separately, cover the camera while online and check the guest fallback.
 - [ ] Resolve safe horizontal mounting and cable strain relief before installation.
