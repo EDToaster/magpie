@@ -21,6 +21,7 @@ The [prototype](client/prototype/) is a standalone browser demo with two fiction
 | Start here | What you'll find |
 | --- | --- |
 | [System architecture](docs/architecture.md) | What runs on the mirror and the home server, how wake-up works, how to measure it |
+| [Module SDK and adaptive views](docs/decisions/001-module-sdk.md) | Accepted decision: module boundaries, shared presentation, pins, ranking and manual navigation |
 | [Profiles and modules](docs/configuration.md) | How two people can choose different features without designing separate interfaces |
 | [Example household](examples/household.json) · [schema](contracts/household.schema.json) | A proposed, machine-checkable configuration for two residents, guests and groups |
 | [Display and interaction](docs/display.md) | The shared visual rules, motion states, input methods and simulator checks |

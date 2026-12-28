@@ -2,6 +2,8 @@
 
 A resident chooses what the mirror helps them do. The display decides how that information looks on this piece of glass. The [example household](../examples/household.json) illustrates a proposal, not a configuration file consumed by the current demo.
 
+The [Module SDK decision](decisions/001-module-sdk.md) defines the adaptive target. The fixed v1 layouts below illustrate possible results. They do not yet express pins, named views or eligibility rules.
+
 | Audience | Primary information | Supporting information |
 | --- | --- | --- |
 | Alex | Next three appointments from a personal calendar | 12-hour clock, current weather |
@@ -47,7 +49,7 @@ Start with a small built-in registry, not arbitrary code loaded from a configura
 
 **Example: add departures.** Implement a service adapter that converts one transit provider's output to a list of route labels, times and expiry timestamps. Register the source type, allowed options and a fixture. Register compact and primary renderers using the same text and spacing primitives as agenda. Add an editor entry and preview empty, delayed and expired data. Sam can enable it without changing Alex's profile or the recognition pipeline.
 
-## Resolution rules
+## Resolution rules for the v1 fixture
 
 - Resolve the audience first. Guest and shared views are explicit allowlists. Never use the last resident's modules as a default. Public kinds still require a source approved for that audience.
 - Validate shape with the schema, then check semantics in the service: known time zone, distinct profile keys, unique instance IDs within a view, compatible source types, permitted bindings, supported versions and layout fit. Reject unknown future versions rather than interpreting them loosely.
