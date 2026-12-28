@@ -1,8 +1,8 @@
 import { DatabaseSync } from "node:sqlite";
 import { decodeSettings, initialSettings, saved, type Settings } from "./profiles";
 
-// The fixture server persists preferences only. No encounter, content or command log.
-export function openStore(file: string) {
+// Persist preferences only. Never store the encounter or provider payloads.
+export function openStore(file: string, seed?: Pick<Settings, "alex" | "sam">) {
   const db = new DatabaseSync(file);
   db.exec(
     "CREATE TABLE IF NOT EXISTS preferences (household TEXT PRIMARY KEY, body TEXT NOT NULL)",
@@ -14,7 +14,11 @@ export function openStore(file: string) {
   return {
     load(id: string): Settings {
       const row = get.get(id);
-      return row ? decodeSettings(JSON.parse(String(row.body))) : initialSettings();
+      if (row) return decodeSettings(JSON.parse(String(row.body)));
+      if (!seed) return initialSettings();
+      const settings = saved.parse({ version: 2, revision: 0, ...seed });
+      put.run(id, JSON.stringify(settings));
+      return settings;
     },
     save(id: string, value: Settings) {
       put.run(id, JSON.stringify(saved.parse(value)));

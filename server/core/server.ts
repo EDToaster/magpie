@@ -10,18 +10,22 @@ import type { Settings } from "./profiles";
 import { Runtime } from "../../packages/sdk/runtime";
 import { registry } from "../../modules/registry";
 import { providers } from "../../modules/providers";
+import type { HomeConfig } from "./home";
 
 export async function createServer({
   database,
   proxy = false,
   serve = true,
+  home,
 }: {
   database: string;
   proxy?: boolean;
   serve?: boolean;
+  home?: HomeConfig;
 }) {
+  if (proxy && home) throw new Error("Preview must not serve household settings");
   const server = Fastify();
-  const store = openStore(database);
+  const store = openStore(database, home?.profiles);
   type Client = { session: Session; household: string; settings: Settings; last?: string };
   const clients = new Map<WebSocket, Client>();
   function send(socket: WebSocket, client: Client, force = false) {
@@ -73,9 +77,12 @@ export async function createServer({
       ? typeof visitor === "string" && visitor
         ? visitor
         : crypto.randomUUID()
-      : "local";
-    const session = new Session(runtime, household, proxy);
-    if ((request.query as { reconnect?: string }).reconnect === "1") session.audience = "guest";
+      : home
+        ? "home"
+        : "local";
+    const session = new Session(runtime, household, proxy, home);
+    if ((request.query as { reconnect?: string }).reconnect === "1")
+      session.selectAudience("guest");
     const client: Client = { session, household, settings: store.load(household) };
     clients.set(socket, client);
     socket.once("close", () => clients.delete(socket));

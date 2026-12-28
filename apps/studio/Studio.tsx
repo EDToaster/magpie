@@ -96,14 +96,18 @@ export default function Studio({
       </header>
       <div className="studio-body">
         <div className="tools">
-          <button disabled={!data} onClick={replay}>
-            <RotateCcw />
-            Replay
-          </button>
-          <button disabled={!data} onClick={hold}>
-            <ScanFace />
-            {sensing && !sleeping ? "Reveal" : "Sense"}
-          </button>
+          {!data?.residentLabels && (
+            <>
+              <button disabled={!data} onClick={replay}>
+                <RotateCcw />
+                Replay
+              </button>
+              <button disabled={!data} onClick={hold}>
+                <ScanFace />
+                {sensing && !sleeping ? "Reveal" : "Sense"}
+              </button>
+            </>
+          )}
           <button onClick={power}>
             {sleeping ? <Sun /> : <Moon />}
             {sleeping ? "Wake" : "Sleep"}
@@ -118,26 +122,30 @@ export default function Studio({
                   aria-pressed={data.audience === value}
                   onClick={() => send({ type: "audience", value })}
                 >
-                  {value[0].toUpperCase() + value.slice(1)}
+                  {(value === "alex" || value === "sam") && data.residentLabels
+                    ? data.residentLabels[value]
+                    : value[0].toUpperCase() + value.slice(1)}
                 </button>
               ))}
             </div>
-            <div className="choices" role="group" aria-label="Time">
-              {modes.map(([value, title, Icon]) => (
-                <button
-                  key={value}
-                  aria-pressed={data.period === value}
-                  onClick={() => send({ type: "period", value })}
-                >
-                  <Icon />
-                  {title}
-                </button>
-              ))}
-            </div>
+            {!data.residentLabels && (
+              <div className="choices" role="group" aria-label="Time">
+                {modes.map(([value, title, Icon]) => (
+                  <button
+                    key={value}
+                    aria-pressed={data.period === value}
+                    onClick={() => send({ type: "period", value })}
+                  >
+                    <Icon />
+                    {title}
+                  </button>
+                ))}
+              </div>
+            )}
             {data.settings ? (
               <Workspace key={data.audience} profile={data.settings} data={data} send={send} />
             ) : (
-              <p className="hint">Public view. Choose Alex or Sam to edit personal modules.</p>
+              <p className="hint">Public view. Choose a resident to edit personal modules.</p>
             )}
           </>
         ) : (

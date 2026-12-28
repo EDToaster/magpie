@@ -45,6 +45,7 @@ export type Action = z.infer<typeof actions>;
 
 export const snapshot = z.object({
   type: z.literal("snapshot"),
+  residentLabels: z.strictObject({ alex: z.string().max(40), sam: z.string().max(40) }).optional(),
   revision: z.int().positive(),
   audience,
   period,

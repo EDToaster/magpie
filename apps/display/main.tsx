@@ -130,8 +130,7 @@ function App() {
       if (event.target instanceof HTMLButtonElement && ["Enter", "Space"].includes(event.code))
         return;
       const map: Record<string, () => void> = {
-        KeyR: replay,
-        KeyS: hold,
+        ...(data?.residentLabels ? {} : { KeyR: replay, KeyS: hold }),
         Space: power,
         KeyC: () => setStudio(!studio),
         KeyP: () => send({ type: "audience", value: data?.audience === "alex" ? "sam" : "alex" }),

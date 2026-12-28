@@ -19,6 +19,14 @@ Open [the mirror](http://127.0.0.1:4174/) and click the glass to open Studio, or
 
 Morning and Evening use sample data. Live uses the browser clock, [Open-Meteo weather](docs/weather.md) and optional [read-only Google Calendar](docs/gcal.md). Calendar access requires a server-side connection for each resident. The hosted preview blocks personal events. Presence, recognition and departures are simulated in every mode.
 
+### Private household mode
+
+Set `MAGPIE_HOME` to the absolute path of a private JSON file outside the repository. Give it a separate `MAGPIE_DB`, and keep the service behind a trusted private reverse proxy that preserves Host and supports WebSockets. Household mode is still unauthenticated. Never use it with the hosted preview.
+
+The [home configuration](server/core/home.ts) accepts `labels` (display names keyed by the stable simulator slots `alex` and `sam`), `defaultResident` (one slot), `timeZone` and `profiles` (a [validated profile](docs/module-sdk.md) for each slot). Labels are independent of calendar bindings. The profile definitions seed SQLite once; later edits in Studio survive restarts. Labels and the startup choice are read at launch.
+
+Household sessions start live. Choose a resident in Studio or press P. Future recognition code should call `Session.selectAudience` on the target display's session, using the same stable slot IDs or the public guest/shared audience. This clears focus, manual views and dismissals without granting permissions. No camera or presence detector is required.
+
 ### A two-minute walkthrough
 
 1. Start with Alex. Switch to Evening and watch the household notice replace the agenda. Pin Commute, then return to Morning. The pin reserves space alongside the recommendation.

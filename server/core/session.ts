@@ -4,6 +4,7 @@ import type { Action, Snapshot } from "../../packages/protocol";
 import type { Audience, Candidate, Instance, Mode } from "../../packages/sdk";
 import type { Runtime } from "../../packages/sdk/runtime";
 import { publicProfiles, type Settings } from "./profiles";
+import type { HomeConfig } from "./home";
 
 function recommend(pool: Instance[], mode: Mode) {
   // Prefer the resident's first choice in the morning, a notice in the evening,
@@ -38,7 +39,20 @@ export class Session {
     private runtime: Pick<Runtime, "read">,
     private householdId: string,
     private preview = false,
-  ) {}
+    private home?: HomeConfig,
+  ) {
+    if (home) {
+      this.period = "live";
+      this.selectAudience(home.defaultResident);
+    }
+  }
+
+  // A future presence adapter can select an audience on its own display session.
+  // This is a presentation choice, not authorization to use an external account.
+  selectAudience(next: Audience) {
+    this.audience = next;
+    this.reset();
+  }
 
   private reset() {
     this.selected = null;
@@ -53,15 +67,14 @@ export class Session {
           throw Error("Settings changed elsewhere. Review the latest version.");
         return { ...settings, revision: settings.revision + 1, [action.resident]: action.value };
       case "period":
+        if (this.home && action.value !== "live") throw Error("This view is unavailable.");
         this.period = action.value;
         break;
       case "audience":
-        this.audience = action.value;
-        this.reset();
+        this.selectAudience(action.value);
         break;
       case "leave":
-        this.audience = "guest";
-        this.reset();
+        this.selectAudience("guest");
         break;
       case "view.home":
         this.reset();
@@ -109,7 +122,7 @@ export class Session {
     const profile = resident ? settings[resident] : null;
     const modules =
       audience === "guest" || audience === "shared"
-        ? publicProfiles[audience]
+        ? publicProfiles[this.home ? "guest" : audience]
         : settings[audience].modules;
     const enabled = modules.filter((m) => m.enabled && (resident || registry.get(m.kind).public));
     const view = profile?.views.find((v) => v.id === this.selected);
@@ -139,15 +152,18 @@ export class Session {
       audience,
       mode: period,
       now,
-      timeZone: household.timeZone,
+      timeZone: this.home?.timeZone ?? household.timeZone,
       preview: this.preview,
-      name: resident ? household.residents[resident].displayName : "",
+      name: resident
+        ? (this.home?.labels[resident] ?? household.residents[resident].displayName)
+        : "",
     };
     const tiles = pool
       .filter((m, i) => m.pinned || m.id === this.focus || candidates[i].score > 0)
       .map((m) => this.runtime.read(this.householdId, m, context));
     return {
       type: "snapshot",
+      residentLabels: this.home?.labels,
       revision: ++this.revision,
       audience,
       period,
