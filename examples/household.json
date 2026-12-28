@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "timeZone": "America/Vancouver",
+  "guest": {
+    "primary": { "id": "time", "kind": "clock", "hourCycle": 24 },
+    "supporting": [
+      { "id": "outside", "kind": "weather", "source": "local-weather", "view": "current" }
+    ]
+  },
+  "shared": {
+    "primary": { "id": "message", "kind": "notice", "source": "household-board" },
+    "supporting": [
+      { "id": "time", "kind": "clock", "hourCycle": 24 }
+    ]
+  },
+  "residents": {
+    "alex": {
+      "displayName": "Alex",
+      "primary": { "id": "today", "kind": "agenda", "source": "alex-work", "limit": 3 },
+      "supporting": [
+        { "id": "time", "kind": "clock", "hourCycle": 12 },
+        { "id": "outside", "kind": "weather", "source": "local-weather", "view": "current" }
+      ]
+    },
+    "sam": {
+      "displayName": "Sam",
+      "primary": { "id": "commute", "kind": "departures", "source": "sam-route", "limit": 2 },
+      "supporting": [
+        { "id": "time", "kind": "clock", "hourCycle": 24 },
+        { "id": "rain", "kind": "weather", "source": "local-weather", "view": "precipitation" }
+      ]
+    }
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Magpie household composition v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "timeZone", "guest", "shared", "residents"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "timeZone": { "type": "string", "minLength": 1 },
+    "guest": { "$ref": "#/$defs/publicView" },
+    "shared": { "$ref": "#/$defs/publicView" },
+    "residents": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/key" },
+      "additionalProperties": { "$ref": "#/$defs/resident" }
+    }
+  },
+  "$defs": {
+    "key": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,47}$" },
+    "publicView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["primary", "supporting"],
+      "properties": {
+        "primary": { "$ref": "#/$defs/publicModule" },
+        "supporting": {
+          "type": "array",
+          "maxItems": 3,
+          "items": { "$ref": "#/$defs/publicModule" }
+        }
+      }
+    },
+    "resident": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["displayName", "primary", "supporting"],
+      "properties": {
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "primary": { "$ref": "#/$defs/module" },
+        "supporting": {
+          "type": "array",
+          "maxItems": 3,
+          "items": { "$ref": "#/$defs/module" }
+        }
+      }
+    },
+    "publicModule": {
+      "$ref": "#/$defs/module",
+      "properties": { "kind": { "enum": ["clock", "weather", "notice"] } }
+    },
+    "module": {
+      "type": "object",
+      "required": ["id", "kind"],
+      "properties": { "id": { "$ref": "#/$defs/key" } },
+      "unevaluatedProperties": false,
+      "oneOf": [
+        {
+          "required": ["hourCycle"],
+          "properties": {
+            "kind": { "const": "clock" },
+            "hourCycle": { "enum": [12, 24] }
+          }
+        },
+        {
+          "required": ["source", "view"],
+          "properties": {
+            "kind": { "const": "weather" },
+            "source": { "$ref": "#/$defs/key" },
+            "view": { "enum": ["current", "precipitation"] }
+          }
+        },
+        {
+          "required": ["source", "limit"],
+          "properties": {
+            "kind": { "enum": ["agenda", "departures"] },
+            "source": { "$ref": "#/$defs/key" },
+            "limit": { "type": "integer", "minimum": 1, "maximum": 5 }
+          }
+        },
+        {
+          "required": ["source"],
+          "properties": {
+            "kind": { "const": "notice" },
+            "source": { "$ref": "#/$defs/key" }
+          }
+        }
+      ]
+    }
+  }
+}
