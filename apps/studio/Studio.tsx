@@ -1,29 +1,41 @@
+import { useState } from "react";
 import {
   X,
   RotateCcw,
   ScanFace,
   Moon,
   Sun,
-  CloudMoon,
   Sunrise,
+  CloudMoon,
+  Radio,
   Pin,
-  Check,
   WifiOff,
   Wifi,
   Home,
   ArrowLeft,
   ArrowRight,
+  Undo2,
+  Plus,
+  Maximize,
+  EyeOff,
+  Pencil,
+  ArrowDownUp,
+  Check,
 } from "lucide-react";
 import type { Action, Snapshot } from "../../packages/protocol";
-import {
-  catalog,
-  fields,
-  feature,
-  type Preferences,
-  type Audience,
-  type Feature,
-} from "../../packages/sdk";
+import type { Audience, Instance, Manifest, Profile } from "../../packages/sdk/contract";
+import { manifests } from "../../modules/registry";
 import type { Status } from "../display/connection";
+import {
+  ModuleEditor,
+  ViewEditor,
+  label,
+  requiredBy,
+  Order,
+  moved,
+  manifestFor,
+  newId,
+} from "./Editors";
 import "./studio.css";
 
 type Props = {
@@ -41,6 +53,14 @@ type Props = {
   error: string;
   disconnected: boolean;
 };
+const modes = [
+  ["morning", "Morning", Sunrise],
+  ["evening", "Evening", CloudMoon],
+  ["live", "Live", Radio],
+] as const;
+const tabs = ["Modules", "Views", "Catalog"] as const;
+type Tab = (typeof tabs)[number];
+
 export default function Studio({
   profiles,
   data,
@@ -56,41 +76,31 @@ export default function Studio({
   error,
   disconnected,
 }: Props) {
-  const prefs = data?.settings;
-  function edit(change: Partial<Preferences>) {
-    if (!data || !prefs || data.audience === "guest" || data.audience === "shared") return;
-    send({
-      type: "configure",
-      resident: data.audience,
-      revision: data.settingsRevision,
-      value: { ...prefs, ...change },
-    });
-  }
-  function toggle(kind: Feature) {
-    if (!prefs) return;
-    const enabled = prefs.enabled.includes(kind)
-      ? prefs.enabled.filter((k) => k !== kind)
-      : [...prefs.enabled, kind];
-    edit({ enabled, pin: prefs.pin && enabled.includes(prefs.pin) ? prefs.pin : null });
-  }
   return (
-    <aside aria-label="Magpie Studio">
+    <aside
+      className="studio"
+      aria-label="Magpie Studio"
+      onKeyDown={(e) => {
+        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)
+          e.stopPropagation();
+      }}
+    >
       <header>
         <div>
           <h2>Magpie Studio</h2>
-          <div className="sub">Simulator · Sample data</div>
+          <small>{data?.period === "live" ? "Live mode" : "Simulator · Sample data"}</small>
         </div>
         <button aria-label="Close Studio" onClick={onClose}>
           <X />
         </button>
       </header>
-      <div className="content">
-        <div className="control-row">
+      <div className="studio-body">
+        <div className="tools">
           <button disabled={!data} onClick={replay}>
             <RotateCcw />
             Replay
           </button>
-          <button disabled={!data} aria-pressed={sensing && !sleeping} onClick={hold}>
+          <button disabled={!data} onClick={hold}>
             <ScanFace />
             {sensing && !sleeping ? "Reveal" : "Sense"}
           </button>
@@ -99,127 +109,46 @@ export default function Studio({
             {sleeping ? "Wake" : "Sleep"}
           </button>
         </div>
-        {data && (
+        {data ? (
           <>
-            <h3>Audience</h3>
-            <div className="choices audience">
+            <div className="choices" role="group" aria-label="Audience">
               {profiles.map((value) => (
                 <button
                   key={value}
-                  aria-pressed={value === data.audience}
+                  aria-pressed={data.audience === value}
                   onClick={() => send({ type: "audience", value })}
                 >
                   {value[0].toUpperCase() + value.slice(1)}
                 </button>
               ))}
             </div>
-            <div className="choices">
-              <button
-                aria-pressed={data.period === "morning"}
-                onClick={() => send({ type: "period", value: "morning" })}
-              >
-                <Sunrise />
-                Morning
-              </button>
-              <button
-                aria-pressed={data.period === "evening"}
-                onClick={() => send({ type: "period", value: "evening" })}
-              >
-                <CloudMoon />
-                Evening
-              </button>
+            <div className="choices" role="group" aria-label="Time">
+              {modes.map(([value, title, Icon]) => (
+                <button
+                  key={value}
+                  aria-pressed={data.period === value}
+                  onClick={() => send({ type: "period", value })}
+                >
+                  <Icon />
+                  {title}
+                </button>
+              ))}
             </div>
-            {prefs ? (
-              <>
-                <div className="section-title">
-                  <h3>Views</h3>
-                  <span>{data.override ? "Manual" : prefs.pin ? "Pinned" : "Adaptive"}</span>
-                </div>
-                <div className="view-nav">
-                  <button
-                    aria-label="Previous view"
-                    disabled={prefs.enabled.length < 2}
-                    onClick={() => send({ type: "view.previous" })}
-                  >
-                    <ArrowLeft />
-                  </button>
-                  <button aria-pressed={!data.override} onClick={() => send({ type: "view.home" })}>
-                    <Home /> Home
-                  </button>
-                  <button
-                    aria-label="Next view"
-                    disabled={prefs.enabled.length < 2}
-                    onClick={() => send({ type: "view.next" })}
-                  >
-                    <ArrowRight />
-                  </button>
-                </div>
-                {feature.options.map((kind) => {
-                  const enabled = prefs.enabled.includes(kind),
-                    title = catalog[kind].title;
-                  return (
-                    <div className="option" key={kind}>
-                      <button
-                        role="switch"
-                        aria-label={title}
-                        aria-checked={enabled}
-                        disabled={enabled && prefs.enabled.length === 1}
-                        onClick={() => toggle(kind)}
-                      >
-                        {enabled && <Check />}
-                      </button>
-                      <button
-                        className="select-view"
-                        disabled={!enabled}
-                        onClick={() => send({ type: "view.select", value: kind })}
-                      >
-                        {title}
-                        {kind === data.selected && <span>Showing</span>}
-                      </button>
-                      <button
-                        className="pin"
-                        aria-label={"Pin " + title}
-                        title={"Pin " + title + " on Home"}
-                        disabled={!enabled}
-                        aria-pressed={prefs.pin === kind}
-                        onClick={() => edit({ pin: prefs.pin === kind ? null : kind })}
-                      >
-                        <Pin />
-                      </button>
-                    </div>
-                  );
-                })}
-                <p className="hint">
-                  Pin a view to keep it on Home. Select its name to open it just for this visit.
-                </p>
-                <h3>Display preferences</h3>
-                {fields.map((field) => (
-                  <div className="field" key={field.key}>
-                    <span>{field.label}</span>
-                    <div className="choices">
-                      {field.options.map(([value, label]) => (
-                        <button
-                          key={value}
-                          aria-pressed={prefs[field.key] === value}
-                          onClick={() => edit({ [field.key]: value })}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-                <p className="hint">
-                  Changes save automatically for {data.audience === "alex" ? "Alex" : "Sam"}.
-                </p>
-              </>
+            {data.settings ? (
+              <Workspace key={data.audience} profile={data.settings} data={data} send={send} />
             ) : (
               <p className="hint">Public view. Choose Alex or Sam to edit personal modules.</p>
             )}
           </>
+        ) : (
+          <p className="hint">
+            {status === "connecting"
+              ? "Connecting to the mirror…"
+              : "Reconnect to preview and edit your mirror."}
+          </p>
         )}
-        {error && <p role="alert">{error}</p>}
       </div>
+      {error && <p role="alert">{error}</p>}
       <footer>
         <span className={status}>
           {status === "online"
@@ -234,5 +163,327 @@ export default function Studio({
         </button>
       </footer>
     </aside>
+  );
+}
+
+function summary(item: Instance) {
+  const { fields } = manifestFor(item.kind);
+  return fields
+    .flatMap((f) => {
+      const value = item.options[f.key];
+      if (f.type === "boolean") return [];
+      if (f.type === "select") return f.options.find((o) => o.value === value)?.label ?? "";
+      if (f.type === "number") return value + " " + f.label.toLowerCase();
+      return String(value || "Sample notice");
+    })
+    .join(" · ");
+}
+
+function Workspace({
+  profile,
+  data,
+  send,
+}: {
+  profile: Profile;
+  data: Snapshot;
+  send: Props["send"];
+}) {
+  const [tab, setTab] = useState<Tab>("Modules");
+  const [sorting, sort] = useState(false);
+  const [editor, edit] = useState<{ id?: string; revision: number } | null>(null);
+  const { settingsRevision: revision, audience } = data;
+  const { modules, views } = profile;
+  const pins = modules.filter((m) => m.pinned).length;
+  const active = modules.slice().sort((a, b) => b.priority - a.priority);
+  const focused = modules.find((m) => m.id === data.focus);
+  function change(next: Tab) {
+    setTab(next);
+    sort(false);
+    edit(null);
+  }
+  function save(value: Profile) {
+    if (audience === "alex" || audience === "sam")
+      send({ type: "configure", resident: audience, revision, value });
+    edit(null);
+  }
+  function update(item: Instance) {
+    save({ ...profile, modules: modules.map((m) => (m.id === item.id ? item : m)) });
+  }
+  function add(manifest: Manifest) {
+    const item = {
+      id: newId("module"),
+      kind: manifest.kind,
+      enabled: true,
+      pinned: false,
+      priority: 0,
+      options: manifest.defaults,
+    };
+    save({ ...profile, modules: [...modules, item] });
+    change("Modules");
+  }
+  const current = editor?.revision === revision ? editor : null;
+  const props = { profile, save, cancel: () => edit(null) };
+  return (
+    <>
+      <nav aria-label="Mirror navigation">
+        <button
+          aria-label="Home"
+          title="Home · Restore dismissed modules"
+          aria-pressed={!data.selected && !data.focus}
+          onClick={() => send({ type: "view.home" })}
+        >
+          <Home />
+        </button>
+        <button
+          aria-label="Previous view"
+          title="Previous view"
+          disabled={!views.length}
+          onClick={() => send({ type: "view.previous" })}
+        >
+          <ArrowLeft />
+        </button>
+        <select
+          aria-label="Current view"
+          value={data.selected ?? ""}
+          onChange={(e) =>
+            send(
+              e.target.value
+                ? { type: "view.select", value: e.target.value }
+                : { type: "view.home" },
+            )
+          }
+        >
+          <option value="">Home</option>
+          {views.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.name}
+            </option>
+          ))}
+        </select>
+        <button
+          aria-label="Next view"
+          title="Next view"
+          disabled={!views.length}
+          onClick={() => send({ type: "view.next" })}
+        >
+          <ArrowRight />
+        </button>
+      </nav>
+      {focused && (
+        <div className="line">
+          <small>Focused · {label(profile, focused)}</small>
+          <button onClick={() => send({ type: "navigation.back" })}>
+            <Undo2 />
+            Back
+          </button>
+        </div>
+      )}
+      {data.dismissed.length > 0 && (
+        <p className="hint">
+          Dismissed for this visit: {data.dismissed.length}. Return Home to restore.
+        </p>
+      )}
+      {data.period === "live" &&
+        data.tiles.some((t) => t.kind === "gcal" && t.status === "error") && (
+          <p className="hint">
+            Google Calendar is unavailable. Live events require a calendar connection on the mirror.
+          </p>
+        )}
+      <div className="tabs" role="group" aria-label="Customize">
+        {tabs.map((t) => (
+          <button key={t} aria-pressed={tab === t} onClick={() => change(t)}>
+            {t}
+          </button>
+        ))}
+      </div>
+      {current ? (
+        tab === "Modules" ? (
+          <ModuleEditor {...props} item={modules.find((m) => m.id === current.id)!} />
+        ) : (
+          <ViewEditor {...props} item={views.find((v) => v.id === current.id)} />
+        )
+      ) : tab === "Catalog" ? (
+        <>
+          <p className="hint">
+            {modules.length >= 12
+              ? "Module limit reached. Remove one before adding another."
+              : "Add another copy to use different settings."}
+          </p>
+          {manifests.map((m) => (
+            <div className="line catalog-row" key={m.kind}>
+              <div>
+                {m.title}
+                <small>{m.description}</small>
+              </div>
+              <button
+                aria-label={"Add " + m.title}
+                disabled={modules.length >= 12}
+                onClick={() => add(m)}
+              >
+                <Plus />
+                Add
+              </button>
+            </div>
+          ))}
+        </>
+      ) : tab === "Views" ? (
+        <>
+          <div className="section-tools">
+            <small>{views.length} of 6 views</small>
+            <button disabled={views.length >= 6} onClick={() => edit({ revision })}>
+              <Plus />
+              New view
+            </button>
+          </div>
+          {views.map((v) => (
+            <div className="line" key={v.id}>
+              <button
+                className="name"
+                aria-label={v.name}
+                aria-pressed={data.selected === v.id}
+                onClick={() => send({ type: "view.select", value: v.id })}
+              >
+                <span>{v.name}</span>
+                <small>
+                  {v.modules
+                    .map((id) =>
+                      label(
+                        profile,
+                        modules.find((m) => m.id === id)!,
+                      ),
+                    )
+                    .join(" · ")}
+                </small>
+              </button>
+              <button
+                aria-label={"Edit " + v.name}
+                title={"Edit " + v.name}
+                onClick={() => edit({ id: v.id, revision })}
+              >
+                <Pencil />
+              </button>
+            </div>
+          ))}
+          <p className="hint">
+            Choose a view to keep it on the mirror. Home returns to automatic selection.
+          </p>
+        </>
+      ) : (
+        <>
+          <div className="section-tools">
+            <small>
+              {modules.length} of 12 modules · {pins} of 3 pinned
+            </small>
+            <button aria-pressed={sorting} onClick={() => sort(!sorting)}>
+              {sorting ? (
+                <>
+                  <Check />
+                  Done
+                </>
+              ) : (
+                <>
+                  <ArrowDownUp />
+                  Reorder
+                </>
+              )}
+            </button>
+          </div>
+          {active.map((item, index) => {
+            const name = label(profile, item);
+            const blocked = item.enabled && requiredBy(profile, item);
+            const dismissed = data.dismissed.includes(item.id);
+            const canPin = item.enabled && (item.pinned || pins < 3);
+            const waiting =
+              !item.pinned &&
+              data.focus !== item.id &&
+              data.candidates.some((c) => c.id === item.id && c.score <= 0);
+            const detail = dismissed
+              ? "Dismissed for this visit"
+              : !item.enabled
+                ? "Off"
+                : (waiting ? "Standby · " : "") + summary(item);
+            return (
+              <div className="line" key={item.id}>
+                {!sorting && (
+                  <button
+                    role="switch"
+                    aria-checked={item.enabled}
+                    aria-label={"Enable " + name}
+                    disabled={!!blocked}
+                    title={blocked || "Enable " + name}
+                    onClick={() => update({ ...item, enabled: !item.enabled, pinned: false })}
+                  >
+                    <span />
+                  </button>
+                )}
+                <button
+                  className="name"
+                  aria-label={"Edit " + name}
+                  title={"Edit " + name}
+                  onClick={() => edit({ id: item.id, revision })}
+                >
+                  <span>{name}</span>
+                  <small>{detail}</small>
+                </button>
+                {sorting ? (
+                  <Order
+                    name={name}
+                    index={index}
+                    count={active.length}
+                    move={(offset) =>
+                      save({
+                        ...profile,
+                        modules: moved(active, index, offset).map((m, i) => ({
+                          ...m,
+                          priority: 100 - i * 8,
+                        })),
+                      })
+                    }
+                  />
+                ) : (
+                  <>
+                    <button
+                      aria-label={"Pin " + name}
+                      title={
+                        canPin
+                          ? "Pin " + name + " on Home"
+                          : "Enable the module and keep up to three pins"
+                      }
+                      disabled={!canPin}
+                      aria-pressed={item.pinned}
+                      onClick={() => update({ ...item, pinned: !item.pinned })}
+                    >
+                      <Pin />
+                    </button>
+                    <button
+                      aria-label={"Focus " + name}
+                      title={"Focus " + name}
+                      disabled={!item.enabled}
+                      aria-pressed={data.focus === item.id}
+                      onClick={() => send({ type: "module.focus", value: item.id })}
+                    >
+                      <Maximize />
+                    </button>
+                    <button
+                      aria-label={"Dismiss " + name}
+                      title={"Dismiss " + name + " for this visit"}
+                      disabled={!item.enabled || dismissed}
+                      onClick={() => send({ type: "module.dismiss", value: item.id })}
+                    >
+                      <EyeOff />
+                    </button>
+                  </>
+                )}
+              </div>
+            );
+          })}
+          <p className="hint">
+            {sorting
+              ? "Higher modules have more priority on Home. Named views keep their own order."
+              : "Select a module name to edit. Pins reserve space on Home only. Focus and dismiss last for this visit."}
+          </p>
+        </>
+      )}
+    </>
   );
 }

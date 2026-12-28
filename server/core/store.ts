@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { initialSettings, saved, type Settings } from "./session";
+import { decodeSettings, initialSettings, saved, type Settings } from "./profiles";
 
 // The fixture server persists preferences only. No encounter, content or command log.
 export function openStore(file: string) {
@@ -14,7 +14,7 @@ export function openStore(file: string) {
   return {
     load(id: string): Settings {
       const row = get.get(id);
-      return row ? saved.parse(JSON.parse(String(row.body))) : initialSettings();
+      return row ? decodeSettings(JSON.parse(String(row.body))) : initialSettings();
     },
     save(id: string, value: Settings) {
       put.run(id, JSON.stringify(saved.parse(value)));

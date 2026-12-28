@@ -1,82 +1,139 @@
 import { z } from "zod";
+import type { Manifest, Profile } from "./contract";
 
-// Keep the catalog serializable. Neither providers nor renderers belong in it.
-export const audience = z.enum(["alex", "sam", "guest", "shared"]);
-export const period = z.enum(["morning", "evening"]);
-export const feature = z.enum(["agenda", "departures", "notice"]);
-export type Audience = z.infer<typeof audience>;
-export type Period = z.infer<typeof period>;
-export type Feature = z.infer<typeof feature>;
+export * from "./contract";
 
-export const catalog = {
-  clock: { title: "Clock", slot: "time", public: true },
-  weather: { title: "Weather", slot: "conditions", public: true },
-  agenda: { title: "Agenda", slot: "feature", public: false },
-  departures: { title: "Commute", slot: "feature", public: false },
-  notice: { title: "Household", slot: "feature", public: true },
-} as const;
-export type Kind = keyof typeof catalog;
+const id = z
+  .string()
+  .max(48)
+  .regex(/^[a-z0-9][a-z0-9-]*$/);
+export { id as identifier };
+const label = z.string().trim().min(1);
+const value = z.union([z.number(), z.boolean(), z.string()]);
+const options = z.record(z.string(), value);
+const unique = (items: unknown[]) => new Set(items).size === items.length;
+const field = { key: label, label, help: label.optional() };
+const metadata = z.object({
+  kind: id,
+  title: label,
+  description: label,
+  version: z.int().positive(),
+  public: z.boolean(),
+  role: z.enum(["anchor", "support", "feature"]),
+  variants: z
+    .array(z.enum(["glance", "compact", "standard", "expanded", "focus"]))
+    .min(1)
+    .refine(unique),
+  defaults: options,
+  fields: z
+    .array(
+      z.discriminatedUnion("type", [
+        z.strictObject({ ...field, type: z.literal("text"), placeholder: z.string().optional() }),
+        z.strictObject({ ...field, type: z.literal("boolean") }),
+        z.strictObject({
+          ...field,
+          type: z.literal("number"),
+          min: z.number(),
+          max: z.number(),
+          step: z.number().positive().optional(),
+        }),
+        z.strictObject({
+          ...field,
+          type: z.literal("select"),
+          options: z.array(z.strictObject({ label, value })).min(1),
+        }),
+      ]),
+    )
+    .refine((fields) => unique(fields.map((f) => f.key))),
+});
 
-export const preferences = z
+function checkManifest(manifest: Manifest) {
+  const { fields, defaults } = metadata.parse(manifest);
+  manifest.config.parse(defaults);
+  if (!(manifest.data instanceof z.ZodType)) throw new Error("Missing data schema");
+  for (const f of fields) {
+    const initial = defaults[f.key];
+    const valid =
+      f.type === "number"
+        ? typeof initial === "number" && initial >= f.min && initial <= f.max
+        : f.type === "select"
+          ? unique(f.options.map((o) => o.value)) && f.options.some((o) => o.value === initial)
+          : typeof initial === (f.type === "text" ? "string" : "boolean");
+    if (!valid) throw new Error(`Invalid default or choices: ${manifest.kind}.${f.key}`);
+  }
+}
+
+const instance = z
   .strictObject({
-    hourCycle: z.union([z.literal(12), z.literal(24)]),
-    weather: z.enum(["current", "precipitation", "hidden"]),
-    limit: z.int().min(1).max(3),
-    enabled: z.array(feature).min(1).max(3),
-    pin: feature.nullable(),
+    id,
+    kind: id,
+    options,
+    enabled: z.boolean(),
+    pinned: z.boolean(),
+    priority: z.int().min(0).max(100),
   })
-  .refine(
-    (p) => new Set(p.enabled).size === p.enabled.length && (!p.pin || p.enabled.includes(p.pin)),
-    "Enable each view only once and pin an enabled view.",
-  );
-export type Preferences = z.infer<typeof preferences>;
-export const fields = [
-  {
-    key: "hourCycle",
-    label: "Clock",
-    options: [
-      [12, "12 h"],
-      [24, "24 h"],
-    ],
-  },
-  {
-    key: "weather",
-    label: "Weather",
-    options: [
-      ["current", "Now"],
-      ["precipitation", "Rain"],
-      ["hidden", "Off"],
-    ],
-  },
-  {
-    key: "limit",
-    label: "Agenda & transit rows",
-    options: [
-      [1, "1"],
-      [2, "2"],
-      [3, "3"],
-    ],
-  },
-] as const;
+  .refine((m) => !m.pinned || m.enabled, "Enable a module before pinning it");
+const view = z.strictObject({
+  id,
+  name: label.max(40),
+  modules: z.array(id).min(1).max(12).refine(unique, "Duplicate view member"),
+});
 
-const row = z.tuple([z.string(), z.string()]);
-export const tile = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("clock"), date: z.string(), time: z.string(), suffix: z.string() }),
-  z.object({
-    kind: z.literal("weather"),
-    degrees: z.string(),
-    conditions: z.string(),
-    rain: z.boolean(),
-  }),
-  z.object({ kind: z.literal("agenda"), title: z.string(), rows: z.array(row) }),
-  z.object({ kind: z.literal("departures"), title: z.string(), rows: z.array(row) }),
-  z.object({ kind: z.literal("notice"), title: z.string(), body: z.string() }),
-]);
-export type Tile = z.infer<typeof tile>;
-export type ProviderContext = {
-  audience: Audience;
-  period: Period;
-  preferences: Preferences;
-  name: string;
-};
-export type Providers = { [K in Kind]: (ctx: ProviderContext) => Extract<Tile, { kind: K }> };
+export function createRegistry(manifests: Manifest[]) {
+  const byKind = new Map<string, Manifest>();
+  for (const manifest of manifests) {
+    checkManifest(manifest);
+    if (byKind.has(manifest.kind)) throw new Error(`Duplicate module kind: ${manifest.kind}`);
+    byKind.set(manifest.kind, manifest);
+  }
+  function get(kind: string) {
+    const manifest = byKind.get(kind);
+    if (!manifest) throw new Error("Unknown module kind");
+    return manifest;
+  }
+
+  const registered = instance.transform((item, ctx) => {
+    const manifest = byKind.get(item.kind);
+    if (!manifest) {
+      ctx.addIssue({ code: "custom", path: ["kind"], message: "Unknown module kind" });
+      return z.NEVER;
+    }
+    const config = manifest.config.safeParse(item.options);
+    if (!config.success || Object.keys(item.options).some((k) => !Object.hasOwn(config.data, k))) {
+      ctx.addIssue({ code: "custom", path: ["options"], message: "Invalid module options" });
+      return z.NEVER;
+    }
+    return { ...item, options: config.data };
+  });
+  const profile: z.ZodType<Profile> = z
+    .strictObject({
+      modules: z
+        .array(registered)
+        .min(1)
+        .max(12)
+        .refine((items) => unique(items.map((m) => m.id)), "Duplicate instance ID")
+        .refine((items) => items.some((m) => m.enabled), "Enable at least one module")
+        .refine((items) => items.filter((m) => m.pinned).length <= 3, "Pin up to three modules"),
+      views: z
+        .array(view)
+        .max(6)
+        .refine((items) => unique(items.map((v) => v.id)), "Duplicate view ID")
+        .refine((items) => unique(items.map((v) => v.name.toLowerCase())), "Duplicate view name"),
+    })
+    .superRefine(({ modules, views }, ctx) => {
+      const enabled = new Map(modules.map((m) => [m.id, m.enabled]));
+      views.forEach((v, i) => {
+        if (
+          !v.modules.every((key) => enabled.has(key)) ||
+          !v.modules.some((key) => enabled.get(key))
+        ) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["views", i, "modules"],
+            message: "Use existing instances and include an enabled module",
+          });
+        }
+      });
+    });
+  return { profile, get };
+}

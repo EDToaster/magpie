@@ -2,7 +2,7 @@
 
 **Decision:** keep the mirror responsive locally. A thin client drives the screen and sensors. A home server selects a likely profile, maintains integrations and prepares data before anyone walks up. Serve the dashboard as a website and keep it open. Do not start a browser, refresh a calendar or wait for an external API at wake-up.
 
-This is the target design. The [current simulator](../README.md#run-the-simulator) implements a subset with a real core service, fixture providers, a browser display and an editor. Each tab is its own simulated device. Snapshots use connection-local revisions; explicit device/encounter IDs and authenticated device transport are future work.
+This is the target design. The [current simulator](../README.md#run-the-simulator) implements a core service, a [module runtime](module-sdk.md), adaptive layout, Studio and optional live weather and calendar data. Each tab is its own simulated device. Active instances refresh on demand, so a cold source can show a loading state. Idle prefetch, explicit device and encounter IDs, and authenticated transport are future work.
 
 ## Ownership
 

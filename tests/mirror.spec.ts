@@ -61,13 +61,15 @@ test("Studio controls, saved pins, manual navigation, and mobile disconnect", as
   await expect(main).toContainText("Recycling");
   await button("Pin Commute").click();
   await expect(main).toContainText("Heading home");
-  await button("Previous view").click();
+  await button("Next view").click();
   await expect(main).toContainText("Good evening, Alex");
   await button("Morning").click();
   await expect(main).toContainText("Good morning, Alex");
   await button("Home").click();
   await expect(main).toContainText("Next departures");
-  await button("24 h").click();
+  await button("Edit Clock").click();
+  await page.getByLabel("Time format").selectOption({ label: "24-hour" });
+  await button("Save changes").click();
   await expect(main).toContainText("08:42");
   await page.reload();
   await expect(button("Pin Commute")).toHaveAttribute("aria-pressed", "true");
@@ -95,4 +97,70 @@ test("Studio controls, saved pins, manual navigation, and mobile disconnect", as
   await page.keyboard.press("r");
   await expect(main).toHaveAttribute("data-mode", "sense");
   await expect(main).toHaveAttribute("data-mode", "day");
+});
+
+test("Studio adds a second weather instance and makes a custom view that survives reload", async ({
+  page,
+}) => {
+  const url = await start();
+  await page.goto(url + "/#studio");
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  const mirror = page.locator("main");
+  await click("Catalog");
+  await click("Add Weather");
+  await click("Edit Weather 2");
+  await page.getByRole("combobox", { name: "City" }).selectOption({ label: "Tokyo" });
+  await page.getByRole("combobox", { name: "Show" }).selectOption({ label: "Three-hour forecast" });
+  await click("Save changes");
+  await expect(page.getByRole("button", { name: "Edit Weather 2" })).toContainText("Tokyo");
+  await click("Views");
+  await click("New view");
+  await page.getByLabel("View name").pressSequentially("Pacific hours");
+  await page.getByLabel("Include Weather 2").check();
+  await click("Save view");
+  await click("Pacific hours");
+  await expect(mirror).toContainText("Tokyo");
+  await expect(mirror).toContainText("09:00");
+  await expect(mirror).not.toContainText("Design review");
+  await click("Modules");
+  await click("Focus Google Calendar");
+  await expect(mirror).toContainText("Design review");
+  await click("Back");
+  await expect(mirror).toContainText("Tokyo");
+  await page.reload();
+  await expect(mirror).toContainText("Design review");
+  await page.getByLabel("Current view").selectOption({ label: "Pacific hours" });
+  await expect(mirror).toContainText("Tokyo");
+  await click("Home");
+  await click("Dismiss Google Calendar");
+  await expect(mirror).not.toContainText("Design review");
+  await click("Home");
+  await expect(mirror).toContainText("Design review");
+  await click("Views");
+  await click("Edit Pacific hours");
+  await click("Delete view");
+  await click("Confirm delete");
+  await expect(page.getByRole("button", { name: "Pacific hours" })).toHaveCount(0);
+  await click("Modules");
+  await click("Edit Weather 2");
+  await click("Remove module");
+  await click("Confirm removal");
+  await expect(page.getByRole("button", { name: "Edit Weather 2" })).toHaveCount(0);
+});
+
+test("a second Studio receives edits but not temporary navigation", async ({ page, context }) => {
+  const url = await start();
+  const other = await context.newPage();
+  await Promise.all([page.goto(url + "/#studio"), other.goto(url + "/#studio")]);
+  await expect(other.locator("main")).toContainText("Design review");
+  await page.getByRole("button", { name: "Pin Commute", exact: true }).click();
+  await expect(other.locator("main")).toContainText("Next departures");
+  await page.getByRole("button", { name: "Focus Commute", exact: true }).click();
+  await expect(page.locator("main")).not.toContainText("Design review");
+  await expect(other.locator("main")).toContainText("Design review");
+  await page.getByRole("button", { name: "Sleep", exact: true }).click();
+  await expect(page.locator("main")).toHaveAttribute("data-audience", "guest");
+  await expect(page.locator("main")).not.toContainText("Next departures");
+  await page.getByRole("button", { name: "Wake", exact: true }).click();
+  await expect(page.locator("main")).toContainText("Design review");
 });

@@ -1,0 +1,45 @@
+.weather-module {
+  display: grid;
+  justify-items: center;
+  gap: 0.36em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.weather-module[data-size="glance"] {
+  font-size: 0.85em;
+}
+.weather-module[data-size="focus"] .weather {
+  flex-direction: column;
+  font-size: 2.25em;
+  line-height: 1.05;
+  gap: 0.2em;
+  font-weight: 250;
+}
+.weather-module[data-size="focus"] .weather span {
+  font-size: 0.47em;
+  margin: 0;
+  font-weight: 360;
+}
+.weather-module .weather-city {
+  letter-spacing: 0.04em;
+}
+.weather-module .weather-hours {
+  display: flex;
+  justify-content: center;
+  gap: 1.45em;
+  margin-top: 0.54em;
+}
+.weather-module .weather-hours small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.7em;
+  margin-bottom: 0.24em;
+}
+.weather-module .weather-credit {
+  color: var(--soft);
+  font-size: 0.63em;
+}
+.weather-module .weather-credit a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}

@@ -1,8 +1,10 @@
 # One visual language, different functions
 
-A resident chooses what the mirror helps them do. The display decides how that information looks on this piece of glass. The simulator seeds the two resident profiles from the [example household](../examples/household.json). Public views, available features and source data remain fixtures.
+A resident chooses what the mirror helps them do. The display decides how that information looks on this piece of glass. The simulator seeds two resident profiles from the [example household](../examples/household.json). The guest and shared profiles are separate public presets, never combinations of residents' choices.
 
-The [first Studio slice](../apps/studio/) saves clock, weather, row limits, enabled views and one Home pin per resident. The broader editing workflow below is a design target. These simulator settings are separate from the v1 interchange schema.
+[Studio](../apps/studio/) saves up to 12 module instances, three Home pins and six named views per resident. Choose a module name to edit its options. Reorder changes Home priorities. In a named view the membership and order take precedence over Home preferences, and the display chooses up to four modules that fit. Focus temporarily isolates one module. Home clears temporary choices and dismissals. Sleep clears the encounter and returns the server session to Guest.
+
+SQLite preferences use [version 2](../server/core/profiles.ts), separate from the v1 household interchange example. Older simulator rows are converted on read and saved in the new shape on the next edit. Existing pins, clock format, weather, row counts, enabled features and revision survive the change. The old agenda maps to `gcal`. No calendar connection is inferred.
 
 The [Module SDK decision](decisions/001-module-sdk.md) defines the adaptive target. The fixed v1 layouts below illustrate possible results. They do not yet express pins, named views or eligibility rules.
 
@@ -27,7 +29,9 @@ Alex and Sam use the same renderer. The difference is a set of module instances,
 
 The [v1 schema](../contracts/household.schema.json) covers household composition and resident choices. Store device calibration separately so moving a profile to a different mirror never copies pixel positions. Keep provider credentials, source ownership and enrollment records in restricted server storage. A string such as `alex-work` is an opaque lookup key, never a token or a URL.
 
-## Editing a profile
+## Target management workflow
+
+The local simulator saves each change immediately and checks the settings revision. The separate authenticated editor, draft previews and rollback described here are future work.
 
 1. From a phone or computer, sign in to management and select a resident. A camera match cannot grant edit rights.
 2. Add a feature from a curated catalog. Choose an allowed source, pick options and mark one module primary. Drag supporting modules into reading order. Show realistic sample states, including empty and offline.
@@ -37,7 +41,9 @@ The [v1 schema](../contracts/household.schema.json) covers household composition
 
 Use the same editor and validation path for an imported file and the eventual settings UI. The server is authoritative. The kiosk never edits configuration or contacts third-party providers.
 
-## Module contract
+## Target module contract
+
+See [Add a module](module-sdk.md) for the implemented API. The following describes the longer-term source and failure policies.
 
 Start with a small built-in registry, not arbitrary code loaded from a configuration file. Each kind declares its options, source type, audience policy, display variants, empty state and any semantic actions. Keep business logic and design separate.
 

@@ -15,26 +15,30 @@ npm run dev
 
 Open [the mirror](http://127.0.0.1:4174/) and click the glass to open Studio, or go straight to [the simulator controls](http://127.0.0.1:4174/#studio). This command type-checks and builds once, then starts the local server. Restart it after editing. No Pi, webcam, Rust, Python, external credentials or additional services required.
 
-**This is a local development simulator.** The WebSocket service, rendering, selection logic and SQLite preferences are real. The people, recognition delays, dates, calendar entries, transit and weather are fixtures. There is no authentication or pairing yet. Keep the server on loopback, use fictional data and do not expose it to the internet.
+**Keep the simulator on loopback.** There is no authentication or pairing yet. Anyone with access to the server can select either resident, see that resident's events and edit their settings. Don't expose it to the internet.
+
+Morning and Evening use sample data. Live uses the browser clock, [Open-Meteo weather](docs/weather.md) and optional [read-only Google Calendar](docs/gcal.md). Calendar access requires a server-side connection for each resident. The hosted preview blocks personal events. Presence, recognition and departures are simulated in every mode.
 
 ### A two-minute walkthrough
 
-1. Start with Alex. Switch to Evening and watch the household notice replace the agenda. Pin Commute. Change the time of day again: the pin wins on Home.
-2. Select Agenda, then change the time of day. The manual choice stays active until Home or departure. Try a different clock or row count. Reload to check saved preferences.
-3. Switch to Sam. Pins and settings are independent. Guest and Shared show only public information. Switching audiences clears manual navigation.
-4. Press **Disconnect** to close the connection and hold it offline. Use **Reconnect** to release it. To test a real outage instead, stop the server with Ctrl+C, leave the tab open, then run `npm start`. The client retries automatically and waits for a fresh guest snapshot.
+1. Start with Alex. Switch to Evening and watch the household notice replace the agenda. Pin Commute, then return to Morning. The pin reserves space alongside the recommendation.
+2. In Modules, select Clock to change the time format or show seconds. Use Catalog to add another clock with a different time zone. Turn on “Show city or zone” and switch to Live to compare local times.
+3. In Views, create a view with just your two clocks. Select it, then change the time of day. The view stays put. Focus a module and use Back to return. Home restores recommendations and dismissed modules.
+4. Try Sam. Pins, views and settings are independent. Guest and Shared have separate public allowlists. Switching audiences clears manual navigation.
+5. Press **Disconnect** to hold the mirror offline, then **Reconnect**. To test a real outage instead, stop the server with Ctrl+C, leave the tab open, then run `npm start`. The client clears old content and waits for a fresh guest snapshot.
 
 | Keys | Action |
 | --- | --- |
-| C / Escape | Toggle / close Studio |
+| C / Escape | Toggle Studio / close Studio, or go back when closed |
 | R / S / P | Replay wake / hold or release sensing / switch resident |
 | Space | Sleep or wake |
 | Left / Right / Home | Previous view / next view / return to adaptive Home |
 
-### How the slice works
+### How it works
 
 - [Core](server/core/) serves the built UI, opens a WebSocket at `/session` and keeps each simulator tab's encounter independent. Resident preferences are saved in `data/magpie.sqlite` and updates reach other connected tabs. Set `MAGPIE_DB=:memory:` for a disposable demo.
-- [SDK](packages/sdk/) and [protocol](packages/protocol/) validate settings, commands and snapshots. [Selection](packages/layout/) resolves one feature slot alongside the clock and optional weather. [Fixture providers](modules/fixtures.ts) stay on the server; [renderers](modules/renderers.tsx) run in the browser.
+- The [SDK](packages/sdk/) validates module manifests, options and display data. [Providers](modules/providers.ts) run only on the server. Async requests share an in-flight load per instance and context. A failed module can show marked stale data until expiry, then an unavailable state. Server loss clears the whole display.
+- The [session](server/core/session.ts) selects eligible instances. The [layout engine](packages/layout/engine.ts) fits up to four into the reading area, choosing variants from the available space. [Renderers](modules/renderers.tsx) receive only the display model and size. The [protocol](packages/protocol/) defines navigation commands and snapshots.
 - The [display](apps/display/) loads [Studio](apps/studio/) on demand. The simulator imports default resident options from the [example household](examples/household.json) on first use. The v1 file is not a general configuration import API.
 - The [original motion study](client/prototype/) remains available as a standalone design reference, independent of the server. Run `python3 -m http.server 8080 --bind 127.0.0.1 --directory client/prototype` to see it.
 
@@ -55,6 +59,8 @@ The first command runs unit tests, strict TypeScript and the Vite build. The bro
 | [System architecture](docs/architecture.md) | What runs on the mirror and the home server, how wake-up works, how to measure it |
 | [Runtime boundaries and outages](docs/decisions/002-runtimes-and-availability.md) | Language choices, server authority and what happens when the server goes away |
 | [Module SDK and adaptive views](docs/decisions/001-module-sdk.md) | Accepted decision: module boundaries, shared presentation, pins, ranking and manual navigation |
+| [Add a module](docs/module-sdk.md) | Register a manifest, provider and renderer, and test a new feature |
+| [Weather](docs/weather.md) · [Google Calendar](docs/gcal.md) | Live sources, operator setup, refresh and expiry behavior |
 | [Profiles and modules](docs/configuration.md) | How two people can choose different features without designing separate interfaces |
 | [Example household](examples/household.json) · [schema](contracts/household.schema.json) | A proposed, machine-checkable configuration for two residents, guests and groups |
 | [Display and interaction](docs/display.md) | The shared visual rules, motion states, input methods and simulator checks |
@@ -62,4 +68,4 @@ The first command runs unit tests, strict TypeScript and the Vite build. The bro
 
 ## Still to build
 
-Real integrations, authenticated management, device pairing, enrollment, a Rust agent and a vision pipeline are not part of this slice. The [hardware checklist](docs/hardware.md#bench-checklist) describes how to test a physical mirror.
+Authenticated management, in-app Google authorization, device pairing, enrollment, a Rust agent and a vision pipeline are still ahead. The [hardware checklist](docs/hardware.md#bench-checklist) describes how to test a physical mirror.

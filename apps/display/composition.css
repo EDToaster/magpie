@@ -1,0 +1,77 @@
+.glass .composition.adaptive {
+  flex-direction: row;
+  max-width: 86cqw;
+  max-height: 84cqh;
+  gap: 4.2em;
+  font-size: min(1.83cqw, 3.25cqh);
+}
+.glass .adaptive[aria-hidden="true"] {
+  opacity: 0;
+}
+.adaptive .reading-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  width: max-content;
+}
+.adaptive .reading-stack > section {
+  min-width: 0;
+  max-width: 100%;
+}
+.adaptive[data-columns="2"] .reading-stack {
+  max-width: 19em;
+}
+.adaptive .support {
+  animation: settle 0.58s var(--flow);
+}
+.adaptive .reading-stack > section + section:not(.clock + .support) {
+  margin-top: 1.75em;
+}
+.adaptive :is(h1, .date, .weather span, li > span) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adaptive .feature p {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.adaptive .feature ol {
+  grid-template-columns: minmax(0, 1fr);
+}
+.adaptive [data-variant="focus"] li > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.glass .composition.adaptive:has([data-variant="focus"].feature) {
+  font-size: min(4.5cqw, 3.5cqh);
+}
+.glass .composition.adaptive[data-count="1"] {
+  font-size: min(2.8cqw, 4.2cqh);
+}
+.glass .composition.adaptive[data-dense="true"] {
+  font-size: min(1.83cqw, 3cqh);
+}
+@container (aspect-ratio < 1/1) {
+  .glass .composition.adaptive {
+    font-size: min(4.5cqw, 2.52cqh);
+  }
+  .glass .composition.adaptive[data-count="1"] {
+    font-size: min(4.5cqw, 4cqh);
+  }
+  .glass .composition.adaptive[data-dense="true"] {
+    font-size: min(4.5cqw, 2.16cqh);
+  }
+}
+@container (min-aspect-ratio: 1/1) and (max-width: 600px) {
+  .glass .composition.adaptive:not([data-count="1"]) {
+    font-size: min(2.65cqw, 4cqh);
+    gap: 2em;
+  }
+  .adaptive[data-columns="2"] .reading-stack {
+    max-width: 14.8em;
+  }
+}

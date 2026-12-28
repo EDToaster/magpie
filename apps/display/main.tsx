@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { WifiOff } from "lucide-react";
 import type { Action, Snapshot } from "../../packages/protocol";
-import { Module } from "../../modules/renderers";
+import { Composition } from "./Composition";
 import { connect, type Status } from "./connection";
 import { createLight, still } from "./light";
 import "./style.css";
@@ -25,6 +25,7 @@ function App() {
   const timer = useRef<number | undefined>(undefined);
   const target = useRef<Snapshot["audience"] | null>(null);
   const connectedBefore = useRef(false);
+  const wakeAudience = useRef<Snapshot["audience"]>("guest");
   const phase = sleeping
     ? "rest"
     : status === "offline"
@@ -53,8 +54,12 @@ function App() {
     clearTimeout(timer.current);
     if (sleeping) {
       sleep(false);
-      if (online) sense(1150);
+      if (online) {
+        send({ type: "audience", value: wakeAudience.current });
+        sense(1150);
+      }
     } else {
+      wakeAudience.current = data?.audience ?? "guest";
       setSensing(false);
       sleep(true);
       send({ type: "leave" });
@@ -62,7 +67,7 @@ function App() {
   }
   function replay() {
     if (!online) return;
-    send({ type: "leave" });
+    send({ type: "audience", value: sleeping ? wakeAudience.current : data.audience });
     sleep(false);
     sense(1400);
   }
@@ -89,6 +94,7 @@ function App() {
         clearTimeout(timer.current);
         setSensing(false);
         target.current = null;
+        wakeAudience.current = "guest";
         setError("");
       } else {
         connectedBefore.current = true;
@@ -111,8 +117,14 @@ function App() {
   useEffect(() => {
     function key(event: KeyboardEvent) {
       if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (
+        event.target instanceof HTMLElement &&
+        (event.target.isContentEditable || event.target.closest("input,select,textarea"))
+      )
+        return;
       if (event.code === "Escape") {
-        setStudio(false);
+        if (studio) setStudio(false);
+        else if (data?.settings) send({ type: "navigation.back" });
         return;
       }
       if (event.target instanceof HTMLButtonElement && ["Enter", "Space"].includes(event.code))
@@ -144,8 +156,6 @@ function App() {
   // Never expose the previous audience if a profile response is delayed.
   const ready = data && !target.current && status === "online";
   const visible = ready && phase === "day";
-  const detail = data?.tiles.find((t) => t.kind !== "clock" && t.kind !== "weather");
-  const main = data?.tiles.filter((t) => t.kind === "clock" || t.kind === "weather");
   return (
     <div className={studio ? "app editing" : "app"}>
       <main
@@ -158,22 +168,14 @@ function App() {
           <canvas ref={canvas} aria-hidden="true" />
         </div>
         {ready && (
-          <div className="composition" aria-hidden={!visible}>
-            <section className="clock" key={data.period + data.audience}>
-              {main?.map((tile) => (
-                <Module key={tile.kind} data={tile} />
-              ))}
-            </section>
-            {detail && (
-              <section
-                className="feature"
-                key={data.audience + data.period + detail.kind}
-                aria-live="polite"
-              >
-                <Module data={detail} />
-              </section>
-            )}
-          </div>
+          <Composition
+            key={data.audience}
+            candidates={data.candidates}
+            tiles={data.tiles}
+            focus={data.focus}
+            manual={data.selected !== null}
+            visible={!!visible}
+          />
         )}
         {phase === "offline" && (
           <section className="outage" role="alert">

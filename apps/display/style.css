@@ -90,6 +90,15 @@ button:disabled {
 .clock {
   text-align: center;
 }
+.notice-body {
+  overflow-wrap: anywhere;
+}
+.module-note {
+  display: block;
+  color: var(--soft);
+  font-size: 0.9em;
+  text-align: center;
+}
 .clock,
 .feature {
   animation: settle 0.58s var(--flow);

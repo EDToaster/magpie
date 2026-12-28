@@ -1,48 +1,50 @@
 import household from "../../examples/household.json";
-import { select, step } from "../../packages/layout/select";
-import { type Action, type Snapshot } from "../../packages/protocol";
-import {
-  catalog,
-  preferences,
-  type Audience,
-  type Feature,
-  type Period,
-  type Preferences,
-  type ProviderContext,
-  type Tile,
-} from "../../packages/sdk";
-import { providers } from "../../modules/fixtures";
-import { z } from "zod";
+import { registry } from "../../modules/registry";
+import type { Action, Snapshot } from "../../packages/protocol";
+import type { Audience, Candidate, Instance, Mode } from "../../packages/sdk";
+import type { Runtime } from "../../packages/sdk/runtime";
+import { publicProfiles, type Settings } from "./profiles";
 
-export const saved = z.strictObject({
-  revision: z.int().nonnegative(),
-  alex: preferences,
-  sam: preferences,
-});
-export type Settings = z.infer<typeof saved>;
-
-// Import fixture options explicitly. Primary sets the initial preference, never a pin.
-export function initialSettings(): Settings {
-  function resident(id: "alex" | "sam") {
-    const { primary, supporting } = household.residents[id];
-    const enabled = [primary.kind, primary.kind === "agenda" ? "departures" : "agenda", "notice"];
-    return preferences.parse({
-      enabled,
-      pin: null,
-      limit: primary.limit,
-      hourCycle: supporting.find((s) => s.kind === "clock")?.hourCycle,
-      weather: supporting.find((s) => s.kind === "weather")?.view,
-    });
+function recommend(pool: Instance[], mode: Mode) {
+  // Prefer the resident's first choice in the morning, a notice in the evening,
+  // and real sources over sample content in Live. Profile order breaks ties.
+  let best: Instance | undefined;
+  let high = -Infinity;
+  for (const item of pool) {
+    if (registry.get(item.kind).role !== "feature") continue;
+    const bonus =
+      mode === "evening" && item.kind === "notice"
+        ? 35
+        : mode === "live" && item.kind === "gcal"
+          ? 30
+          : 0;
+    const rank = item.priority + bonus;
+    if (rank > high) {
+      best = item;
+      high = rank;
+    }
   }
-  return { revision: 0, alex: resident("alex"), sam: resident("sam") };
+  return best?.id;
 }
 
 export class Session {
   audience: Audience = "alex";
-  period: Period = "morning";
-  manual: Feature | null = null;
+  period: Mode = "morning";
+  private selected: string | null = null;
+  private focus: string | null = null;
+  private dismissed = new Set<string>();
   private revision = 0;
+  constructor(
+    private runtime: Pick<Runtime, "read">,
+    private householdId: string,
+    private preview = false,
+  ) {}
 
+  private reset() {
+    this.selected = null;
+    this.focus = null;
+    this.dismissed.clear();
+  }
   update(action: Action, settings: Settings): Settings {
     switch (action.type) {
       case "configure":
@@ -55,25 +57,47 @@ export class Session {
         break;
       case "audience":
         this.audience = action.value;
-        this.manual = null;
+        this.reset();
         break;
       case "leave":
+        this.audience = "guest";
+        this.reset();
+        break;
       case "view.home":
-        this.manual = null;
+        this.reset();
         break;
       default: {
         if (this.audience === "shared" || this.audience === "guest")
           throw Error("This view is unavailable.");
-        const prefs = settings[this.audience];
+        const { modules, views } = settings[this.audience];
+        if (action.type === "navigation.back") {
+          if (this.focus) this.focus = null;
+          else this.selected = null;
+          break;
+        }
+        if (action.type === "module.focus" || action.type === "module.dismiss") {
+          if (!modules.some((m) => m.id === action.value && m.enabled))
+            throw Error("Enable this module first.");
+          if (action.type === "module.focus") {
+            this.dismissed.delete(action.value);
+            this.focus = action.value;
+          } else {
+            this.dismissed.add(action.value);
+            if (this.focus === action.value) this.focus = null;
+          }
+          break;
+        }
+        if (!views.length) throw Error("Create a view first.");
         if (action.type === "view.select") {
-          if (!prefs.enabled.includes(action.value)) throw Error("Enable this view first.");
-          this.manual = action.value;
-        } else
-          this.manual = step(
-            prefs.enabled,
-            select(prefs, this.period, this.manual),
-            action.type === "view.next" ? 1 : -1,
-          );
+          if (!views.some((v) => v.id === action.value)) throw Error("This view is unavailable.");
+          this.selected = action.value;
+        } else {
+          const i = views.findIndex((v) => v.id === this.selected);
+          const delta = action.type === "view.next" ? 1 : -1;
+          this.selected =
+            views[((i < 0 && delta < 0 ? 0 : i) + delta + views.length) % views.length].id;
+        }
+        this.focus = null;
       }
     }
     return settings;
@@ -82,39 +106,57 @@ export class Session {
   snapshot(settings: Settings): Snapshot {
     const { audience, period } = this;
     const resident = audience === "alex" || audience === "sam" ? audience : null;
-    const prefs = resident ? settings[resident] : null;
-    if (this.manual && !prefs?.enabled.includes(this.manual)) this.manual = null;
-    const selected = prefs
-      ? select(prefs, period, this.manual)
-      : audience === "shared"
-        ? "notice"
-        : null;
-    const publicSettings: Preferences = {
-      hourCycle: 24,
-      weather: audience === "guest" ? "current" : "hidden",
-      enabled: ["notice"],
-      pin: null,
-      limit: 1,
-    };
-    const context: ProviderContext = {
+    const profile = resident ? settings[resident] : null;
+    const modules =
+      audience === "guest" || audience === "shared"
+        ? publicProfiles[audience]
+        : settings[audience].modules;
+    const enabled = modules.filter((m) => m.enabled && (resident || registry.get(m.kind).public));
+    const view = profile?.views.find((v) => v.id === this.selected);
+    if (!view) this.selected = null;
+    if (!enabled.some((m) => m.id === this.focus)) this.focus = null;
+    for (const id of this.dismissed)
+      if (!enabled.some((m) => m.id === id)) this.dismissed.delete(id);
+    const pool = enabled.filter(
+      (m) =>
+        !this.dismissed.has(m.id) && (!view || view.modules.includes(m.id) || m.id === this.focus),
+    );
+    const preferred = recommend(pool, period);
+    const candidates: Candidate[] = pool.map(({ id, kind, pinned, priority }) => {
+      const { role, variants } = registry.get(kind);
+      return {
+        id,
+        kind,
+        role,
+        variants,
+        pinned: !view && pinned,
+        priority: view ? 100 - view.modules.indexOf(id) : priority,
+        score: view || role !== "feature" || id === preferred ? 1 : 0,
+      };
+    });
+    const now = new Date();
+    const context = {
       audience,
-      period,
-      preferences: prefs ?? publicSettings,
+      mode: period,
+      now,
+      timeZone: household.timeZone,
+      preview: this.preview,
       name: resident ? household.residents[resident].displayName : "",
     };
-    const tiles: Tile[] = [providers.clock(context)];
-    if (context.preferences.weather !== "hidden") tiles.push(providers.weather(context));
-    if (selected && (resident || catalog[selected].public))
-      tiles.push(providers[selected](context));
+    const tiles = pool
+      .filter((m, i) => m.pinned || m.id === this.focus || candidates[i].score > 0)
+      .map((m) => this.runtime.read(this.householdId, m, context));
     return {
       type: "snapshot",
       revision: ++this.revision,
       audience,
       period,
-      selected,
-      override: !!this.manual,
+      selected: this.selected,
+      focus: this.focus,
+      dismissed: [...this.dismissed],
       settingsRevision: settings.revision,
-      settings: prefs,
+      settings: profile,
+      candidates,
       tiles,
     };
   }

@@ -1,0 +1,40 @@
+.clock-zone {
+  color: var(--soft);
+  font-size: 0.9em;
+  margin-bottom: 0.35em;
+}
+.clock-face {
+  white-space: nowrap;
+  --clock-size: 5.24em;
+  --clock-scale: 1;
+}
+.clock-face[data-seconds="true"] {
+  --clock-scale: 0.74;
+}
+.clock-face .time {
+  font-size: calc(var(--clock-size) * var(--clock-scale));
+}
+.clock-face[data-size="glance"] {
+  --clock-size: 2.1em;
+}
+.clock-face[data-size="glance"] .date {
+  font-size: 0.8em;
+}
+.clock-face[data-size="glance"] .time {
+  font-weight: 300;
+}
+.clock-face[data-size="compact"] {
+  --clock-size: 3.4em;
+}
+.clock-face[data-size="compact"] .date {
+  font-size: 0.95em;
+}
+.clock-face:is([data-size="compact"], [data-size="glance"]) .time small {
+  font-size: 0.28em;
+}
+.clock-face[data-size="expanded"] {
+  --clock-size: 6.5em;
+}
+.clock-face[data-size="focus"] {
+  --clock-size: 8.4em;
+}

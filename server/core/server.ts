@@ -5,7 +5,11 @@ import { resolve } from "node:path";
 import type { WebSocket } from "ws";
 import { actions } from "../../packages/protocol";
 import { openStore } from "./store";
-import { Session, type Settings } from "./session";
+import { Session } from "./session";
+import type { Settings } from "./profiles";
+import { Runtime } from "../../packages/sdk/runtime";
+import { registry } from "../../modules/registry";
+import { providers } from "../../modules/providers";
 
 export async function createServer({
   database,
@@ -18,18 +22,42 @@ export async function createServer({
 }) {
   const server = Fastify();
   const store = openStore(database);
-  const clients = new Map<WebSocket, { session: Session; household: string }>();
-  await server.register(websocket, { options: { maxPayload: 8192 } });
+  type Client = { session: Session; household: string; settings: Settings; last?: string };
+  const clients = new Map<WebSocket, Client>();
+  function send(socket: WebSocket, client: Client, force = false) {
+    if (socket.readyState !== 1) return;
+    if (socket.bufferedAmount > 65536) {
+      socket.terminate();
+      return;
+    }
+    const snapshot = client.session.snapshot(client.settings);
+    const signature = JSON.stringify({ ...snapshot, revision: 0 });
+    if (force || signature !== client.last) {
+      client.last = signature;
+      socket.send(JSON.stringify(snapshot));
+    }
+  }
+  // Refresh the current encounter, never replay an old provider's snapshot.
+  const runtime = new Runtime({
+    registry,
+    providers,
+    onChange(household) {
+      for (const [socket, client] of clients)
+        if (client.household === household) send(socket, client);
+    },
+  });
+  await server.register(websocket, { options: { maxPayload: 32768 } });
   if (serve) await server.register(files, { root: resolve("dist") });
   server.get("/health", async () => ({ ok: true }));
   const beat = setInterval(() => {
-    for (const socket of clients.keys()) {
-      if (socket.bufferedAmount > 65536) socket.terminate();
-      else if (socket.readyState === 1) socket.send(JSON.stringify({ type: "heartbeat" }));
+    for (const [socket, client] of clients) {
+      send(socket, client);
+      if (socket.readyState === 1) socket.send(JSON.stringify({ type: "heartbeat" }));
     }
   }, 2000);
   server.addHook("onClose", async () => {
     clearInterval(beat);
+    runtime.close();
     store.close();
   });
 
@@ -46,26 +74,26 @@ export async function createServer({
         ? visitor
         : crypto.randomUUID()
       : "local";
-    const session = new Session();
+    const session = new Session(runtime, household, proxy);
     if ((request.query as { reconnect?: string }).reconnect === "1") session.audience = "guest";
-    clients.set(socket, { session, household });
+    const client: Client = { session, household, settings: store.load(household) };
+    clients.set(socket, client);
     socket.once("close", () => clients.delete(socket));
-    const send = (target: WebSocket, view: Session, data: Settings) => {
-      if (target.readyState === 1) target.send(JSON.stringify(view.snapshot(data)));
-    };
     socket.on("message", (raw) => {
       try {
         const parsed = actions.safeParse(JSON.parse(raw.toString()));
         if (!parsed.success) throw Error("Invalid command or settings.");
-        const current = store.load(household);
+        const current = client.settings;
         const next = session.update(parsed.data, current);
         if (next === current) {
-          send(socket, session, next);
+          send(socket, client, true);
           return;
         }
         store.save(household, next);
-        for (const [peer, client] of clients) {
-          if (client.household === household) send(peer, client.session, next);
+        for (const [peer, other] of clients) {
+          if (other.household !== household) continue;
+          other.settings = next;
+          send(peer, other);
         }
       } catch (error) {
         const reason = error instanceof Error ? error.message : "";
@@ -74,7 +102,8 @@ export async function createServer({
           "Choose a resident before editing.",
           "Settings changed elsewhere. Review the latest version.",
           "This view is unavailable.",
-          "Enable this view first.",
+          "Enable this module first.",
+          "Create a view first.",
         ];
         socket.send(
           JSON.stringify({
@@ -84,7 +113,7 @@ export async function createServer({
         );
       }
     });
-    send(socket, session, store.load(household));
+    send(socket, client);
   });
   return server;
 }
