@@ -1,6 +1,8 @@
 # One visual language, different functions
 
-A resident chooses what the mirror helps them do. The display decides how that information looks on this piece of glass. The [example household](../examples/household.json) illustrates a proposal, not a configuration file consumed by the current demo.
+A resident chooses what the mirror helps them do. The display decides how that information looks on this piece of glass. The simulator seeds the two resident profiles from the [example household](../examples/household.json). Public views, available features and source data remain fixtures.
+
+The [first Studio slice](../apps/studio/) saves clock, weather, row limits, enabled views and one Home pin per resident. The broader editing workflow below is a design target. These simulator settings are separate from the v1 interchange schema.
 
 The [Module SDK decision](decisions/001-module-sdk.md) defines the adaptive target. The fixed v1 layouts below illustrate possible results. They do not yet express pins, named views or eligibility rules.
 

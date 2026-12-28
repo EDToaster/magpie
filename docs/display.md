@@ -31,7 +31,7 @@ Map any future gesture, voice command or physical button to the same small set o
 
 ## Review the study
 
-Run the [demo](../README.md#try-the-motion-study) and test these cases:
+Run the [simulator](../README.md#run-the-simulator) and test these cases:
 
 1. Wake and hold sensing with **S** once the dashboard is visible. Release with **S**. Watch the center: the light must disappear, with no residual particles or gap.
 2. Press **P** twice before the first switch finishes. The last selection wins. Press **Space** during a transition, then wake again. A pending fade must not switch off the new view.

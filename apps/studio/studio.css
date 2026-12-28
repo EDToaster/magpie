@@ -1,0 +1,246 @@
+aside {
+  background: #101315;
+  border-left: 1px solid #202529;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  line-height: 1.3;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  animation: fade 0.4s ease;
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+aside button {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-weight: 400;
+  font-size: 13px;
+  letter-spacing: 0.01em;
+  border-radius: 8px;
+  transition:
+    color 0.2s,
+    background 0.2s;
+}
+aside svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.6;
+}
+aside button:not(:disabled):hover {
+  background: #292f33;
+}
+aside button[aria-pressed="true"] {
+  color: var(--mint);
+  background: #223a37;
+}
+aside header,
+aside footer,
+.section-title,
+.field,
+.control-row,
+.view-nav,
+.choices,
+.option {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+aside header,
+aside footer {
+  padding: 18px 24px;
+  border-bottom: 1px solid #24282b;
+}
+aside header button {
+  min-width: 34px;
+}
+aside header svg {
+  width: 20px;
+  height: 20px;
+}
+aside h2 {
+  font-weight: 480;
+  margin: 0 0 3px;
+  letter-spacing: -0.02em;
+  font-size: 22px;
+}
+.sub,
+.section-title span,
+.hint,
+aside footer {
+  font-size: 13px;
+  color: #a6afb7;
+}
+.content {
+  flex: 1;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 14px 24px 10px;
+}
+.control-row button,
+.view-nav button {
+  padding: 6px 8px;
+}
+.control-row {
+  margin: 0 -6px;
+}
+aside h3,
+.section-title {
+  margin: 22px 0 10px;
+  font-weight: 450;
+  font-size: 15px;
+}
+.section-title h3 {
+  margin: 0;
+}
+.section-title span {
+  font-weight: 350;
+  color: var(--mint);
+}
+.choices {
+  background: #090b0d;
+  border-radius: 10px;
+  padding: 3px;
+  display: flex;
+  gap: 3px;
+  margin-bottom: 8px;
+}
+.choices button {
+  flex: 1;
+  padding: 4px 7px;
+  color: #bfc8ce;
+}
+.view-nav {
+  background: #191e21;
+  border-radius: 10px;
+  margin-bottom: 4px;
+  padding: 3px;
+}
+.view-nav button {
+  width: 18%;
+}
+.view-nav button:nth-child(2) {
+  flex: 1;
+}
+.option {
+  gap: 10px;
+  border-bottom: 1px solid #23272a;
+  min-height: 44px;
+}
+.option .pin {
+  width: 35px;
+}
+.pin[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.option button[role="switch"] {
+  width: 17px;
+  min-height: 17px;
+  height: 17px;
+  padding: 0;
+  border: 1px solid #485254;
+  border-radius: 5px;
+}
+.option button[aria-checked="true"] {
+  background: var(--mint);
+  color: #07120e;
+  border: 0;
+}
+.option button[aria-checked="true"] svg {
+  width: 14px;
+  stroke-width: 2.6;
+}
+.select-view {
+  flex: 1;
+  justify-content: flex-start;
+  font-size: 14px;
+}
+.select-view span {
+  font-size: 12px;
+  color: #a5b6ba;
+  font-weight: 300;
+  margin-left: auto;
+}
+.hint {
+  line-height: 1.48;
+  margin: 12px 0 6px;
+}
+.field {
+  margin-top: 8px;
+}
+.field .choices {
+  margin: 0;
+  min-width: 116px;
+}
+.field .choices button {
+  min-height: 28px;
+}
+aside footer {
+  border-top: 1px solid #24282b;
+  border-bottom: 0;
+  padding: 9px 18px 9px 24px;
+}
+footer span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+footer span:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffba94;
+}
+footer .online:before {
+  background: var(--mint);
+}
+aside [role="alert"] {
+  color: #ffb894;
+}
+@media (min-width: 801px) and (max-height: 815px) {
+  aside header {
+    padding-block: 12px;
+  }
+  aside h3,
+  .section-title {
+    margin: 13px 0 6px;
+  }
+  .option {
+    min-height: 38px;
+  }
+  .hint {
+    margin: 8px 0 0;
+  }
+  .content {
+    padding-block: 8px;
+  }
+  .field {
+    margin-top: 5px;
+  }
+}
+@media (max-width: 800px) {
+  aside {
+    border-top: 1px solid #272c2e;
+    border-left: none;
+  }
+  aside header {
+    padding: 10px 20px;
+  }
+  aside h2 {
+    font-size: 18px;
+  }
+  .content {
+    padding: 8px 20px 18px;
+  }
+  aside footer {
+    padding: 6px 16px;
+  }
+}

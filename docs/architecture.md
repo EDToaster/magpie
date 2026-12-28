@@ -2,16 +2,16 @@
 
 **Decision:** keep the mirror responsive locally. A thin client drives the screen and sensors. A home server selects a likely profile, maintains integrations and prepares data before anyone walks up. Serve the dashboard as a website and keep it open. Do not start a browser, refresh a calendar or wait for an external API at wake-up.
 
-This is the target design. Only the [browser motion study](../client/prototype/) runs today.
+This is the target design. The [current simulator](../README.md#run-the-simulator) implements a subset with a real core service, fixture providers, a browser display and an editor. Each tab is its own simulated device. Snapshots use connection-local revisions; explicit device/encounter IDs and authenticated device transport are future work.
 
 ## Ownership
 
 | Component | Owns | Does not own |
 | --- | --- | --- |
 | Device agent, `client/agent` | Camera capture, rotation, presence events, optional radar, brightness and backlight controls, kiosk supervision | Calendar access, enrollment records, identity decisions |
-| Kiosk, `client/display` | A resident browser, local animation, clock, layout, current display snapshot, offline error and input feedback | Camera drivers, provider secrets, independent network calls per widget |
+| Kiosk, `apps/display` | A resident browser, local animation, clock, layout, current display snapshot, offline error and input feedback | Camera drivers, provider secrets, independent network calls per widget |
 | Household service, `server/` | Device pairing, recognition, profile selection, configuration, provider sync, data freshness and snapshot generation | Drawing individual frames or driving pins remotely |
-| Management UI, `client/studio` | Previewing and editing profiles from a phone or computer, manual override, enrollment, diagnostics | Rendering settings, forms or debug chrome on the glass |
+| Management UI, `apps/studio` | Previewing and editing profiles from a phone or computer, manual override, enrollment, diagnostics | Rendering settings, forms or debug chrome on the glass |
 
 A browser lets us iterate on the same renderer on a laptop and the Pi. A small native agent keeps hardware access independent of browser permissions and rendering load. Consider a native renderer only if measurements show the kiosk cannot sustain readable transitions after reducing effects.
 
