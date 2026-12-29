@@ -28,6 +28,59 @@ async function stop() {
 }
 test.afterEach(stop);
 
+test("Studio can add and remove a private subscription without a Google client", async ({
+  page,
+}) => {
+  const url = await start();
+  const address = "https://calendar.google.com/calendar/ical/sample/private-example/basic.ics";
+  const sample = {
+    id: "example",
+    slot: "Personal",
+    name: "Family",
+    synced: Date.now(),
+    failed: false,
+  };
+  let subscribed = false;
+  await page.routeWebSocket("**/session", (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((raw) => {
+      const event = JSON.parse(raw.toString());
+      if (event.type === "snapshot") {
+        event.calendarSetup = true;
+        event.residentLabels = { alex: "Avery", sam: "Jules" };
+        event.period = "live";
+      }
+      ws.send(JSON.stringify(event));
+    });
+  });
+  await page.route("**/api/calendar", async (route) => {
+    const data = route.request().postDataJSON();
+    if (data.action === "subscribe") {
+      expect(data).toMatchObject({ slot: "Personal", name: "Family", url: address });
+      subscribed = true;
+    }
+    if (data.action === "unsubscribe") {
+      expect(data.id).toBe(sample.id);
+      subscribed = false;
+    }
+    await route.fulfill({
+      json: { admin: true, display: true, configured: false, feeds: subscribed ? [sample] : [] },
+    });
+  });
+  await page.goto(url + "/?calendar=setup#studio");
+  await page.getByRole("button", { name: "Add link" }).click();
+  await page.getByLabel("Nickname (optional)").fill("Family");
+  await page.getByLabel("Private iCal link").fill(address);
+  await page.getByRole("button", { name: "Subscribe", exact: true }).click();
+  await expect(page.getByText("Calendar added.", { exact: false })).toBeVisible();
+  expect(await page.content()).not.toContain("private-example");
+  await page.setViewportSize({ width: 390, height: 800 });
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Remove Family" }).click();
+  await expect(page.getByText("Subscription removed.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove Family" })).toHaveCount(0);
+});
+
 test("a real server exit clears the view, allows sleep and reconnects to fresh guest data", async ({
   page,
 }) => {
@@ -123,7 +176,7 @@ test("Studio adds a second weather instance and makes a custom view that survive
   await expect(mirror).toContainText("09:00");
   await expect(mirror).not.toContainText("Design review");
   await click("Modules");
-  await click("Focus Google Calendar");
+  await click("Focus Calendar");
   await expect(mirror).toContainText("Design review");
   await click("Back");
   await expect(mirror).toContainText("Tokyo");
@@ -132,7 +185,7 @@ test("Studio adds a second weather instance and makes a custom view that survive
   await page.getByLabel("Current view").selectOption({ label: "Pacific hours" });
   await expect(mirror).toContainText("Tokyo");
   await click("Home");
-  await click("Dismiss Google Calendar");
+  await click("Dismiss Calendar");
   await expect(mirror).not.toContainText("Design review");
   await click("Home");
   await expect(mirror).toContainText("Design review");

@@ -56,37 +56,47 @@ export async function createServer({
       socket.send(JSON.stringify(snapshot));
     }
   }
-  const vault =
+  const calendars =
     calendar &&
-    registerCalendars(server, calendar, (connected) => {
-      runtime.clear();
-      const settings = store.load("home");
-      const modules = settings[calendar.resident].modules;
-      if (connected && !modules.some((m) => m.kind === "gcal") && modules.length < 12) {
-        modules.push({
-          id: "agenda-" + crypto.randomUUID().slice(0, 8),
-          kind: "gcal",
-          priority: 50,
-          enabled: true,
-          pinned: false,
-          options: { limit: 5, hourCycle: 24 },
-        });
-        settings.revision++;
-        store.save("home", settings);
-      }
-      for (const [socket, client] of clients) {
-        client.settings = settings;
-        send(socket, client, true);
-      }
-    });
+    registerCalendars(
+      server,
+      calendar,
+      (connected) => {
+        runtime.clear("gcal");
+        const settings = store.load("home");
+        const modules = settings[calendar.resident].modules;
+        if (connected && !modules.some((m) => m.kind === "gcal") && modules.length < 12) {
+          modules.push({
+            id: "agenda-" + crypto.randomUUID().slice(0, 8),
+            kind: "gcal",
+            priority: 50,
+            enabled: true,
+            pinned: false,
+            options: { limit: 5, hourCycle: 24 },
+          });
+          settings.revision++;
+          store.save("home", settings);
+        }
+        for (const [socket, client] of clients) {
+          client.settings = settings;
+          send(socket, client, true);
+        }
+      },
+      home!.timeZone,
+    );
+  const vault = calendars?.vault;
   // Refresh the current encounter, never replay an old provider's snapshot.
   const runtime = new Runtime({
     registry,
     providers: vault
       ? {
           ...providers,
-          gcal: calendarProvider((resident) =>
-            resident === calendar?.resident ? vault.sources() : [],
+          gcal: calendarProvider(
+            (resident) => (resident === calendar?.resident ? vault.sources() : []),
+            (resident, now) =>
+              resident === calendar?.resident
+                ? calendars.subscriptions.batches(vault.data.feeds ?? [], now)
+                : [],
           ),
         }
       : providers,
@@ -139,7 +149,7 @@ export async function createServer({
         ? (): boolean =>
             session.audience === calendar?.resident &&
             vault.access(device).display &&
-            vault.sources().length > 0
+            (!!vault.data.feeds?.length || vault.sources().length > 0)
         : undefined,
     );
     if ((request.query as { reconnect?: string }).reconnect === "1")

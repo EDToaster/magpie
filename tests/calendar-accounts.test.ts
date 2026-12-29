@@ -187,6 +187,69 @@ it("adds one agenda only for the paired resident, even with a warm provider cach
     await f.close();
   }
 });
+it("accepts an iCal subscription with no Google client and protects the address and agenda", async () => {
+  const f = await fixture();
+  try {
+    const url =
+      "https://calendar.google.com/calendar/ical/test%40example.test/private-fixture/basic.ics";
+    const body = { action: "subscribe", slot: "Work", name: "Schedule", url };
+    expect((await f.post(body)).statusCode).toBe(403);
+    expect(network).not.toHaveBeenCalled();
+    const instant =
+      new Date(Date.now() + 3600000).toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+    network.mockResolvedValueOnce(
+      new Response(
+        [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          "BEGIN:VEVENT",
+          "UID:upcoming",
+          "DTSTART:" + instant,
+          "DURATION:PT1H",
+          "SUMMARY:Sample event",
+          "END:VEVENT",
+          "END:VCALENDAR",
+        ].join("\r\n"),
+      ),
+    );
+    const added = await f.post(body, f.cookie);
+    expect(added.statusCode).toBe(200);
+    expect((await f.post(body, f.cookie)).statusCode).toBe(409);
+    const status = await f.status();
+    expect(status.body).not.toMatch(/private-fixture|calendar.google.com|Sample event/);
+    const [feed] = status.json().feeds;
+    expect(feed).toMatchObject({ slot: "Work", name: "Schedule", failed: false });
+    expect(readFileSync(join(f.directory, "accounts.bin")).includes("private-fixture")).toBe(false);
+    expect(new Vault(f.directory).data.feeds?.length).toBe(1);
+    const read = async (cookie: string) => {
+      const ws = await f.app.injectWS("/session", { headers: { host, origin, cookie } });
+      try {
+        return await new Promise<string>((resolve, reject) => {
+          const timer = setTimeout(() => reject(Error("no snapshot")), 2000);
+          ws.on("message", (raw) => {
+            const s = snapshot.safeParse(JSON.parse(raw.toString()));
+            if (!s.success || s.data.tiles.some((t) => t.status === "loading")) return;
+            clearTimeout(timer);
+            resolve(raw.toString());
+          });
+          ws.send(JSON.stringify({ type: "audience", value: "alex" }));
+        });
+      } finally {
+        ws.terminate();
+      }
+    };
+    const agenda = await read(f.cookie);
+    expect(agenda).toContain("Sample event");
+    expect(agenda).not.toContain("private-fixture");
+    expect(await read("")).not.toContain("Sample event");
+    expect((await f.post({ action: "unsubscribe", id: feed.id }, f.cookie)).statusCode).toBe(200);
+    expect((await f.status()).json().feeds).toEqual([]);
+    expect(await read(f.cookie)).not.toContain("Sample event");
+    expect(network).toHaveBeenCalledOnce();
+  } finally {
+    await f.close();
+  }
+});
 it("orders across accounts, keeps recurring instances, and masks private events", async () => {
   const provider = calendarProvider(() =>
     ["A", "B"].map((id, i) => ({

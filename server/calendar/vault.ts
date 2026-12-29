@@ -11,6 +11,7 @@ import { join } from "node:path";
 import type { CalendarSource } from "../../modules/gcal/provider";
 
 export type Slot = "Personal" | "Work";
+export type Feed = { id: string; slot: Slot; url: string; name?: string };
 export type Account = {
   refresh_token: string;
   primary: string;
@@ -18,6 +19,7 @@ export type Account = {
   selected: string[];
 };
 type State = {
+  feeds?: Feed[];
   client?: Pick<CalendarSource, "client_id" | "client_secret">;
   accounts: Partial<Record<Slot, Account>>;
   devices: Record<string, { adminUntil: number; displayUntil: number }>;

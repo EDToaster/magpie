@@ -115,8 +115,11 @@ export async function refresh(source: CalendarSource, signal: AbortSignal) {
   return access_token;
 }
 
+type CalendarItem = z.infer<typeof events>["items"][number] & { source?: "Personal" | "Work" };
+export type FeedBatch = { items?: CalendarItem[]; failed: boolean };
 export function calendarProvider(
   resolve: (resident: "alex" | "sam") => CalendarSource[],
+  feeds: (resident: "alex" | "sam", now: Date) => FeedBatch[] = () => [],
 ): Provider<Config, Agenda> {
   return {
     refreshMs: 5 * 60_000,
@@ -126,7 +129,9 @@ export function calendarProvider(
       if (ctx.mode !== "live") return sample(config, ctx);
       if (ctx.preview) return { title: "Google Calendar", state: "preview", rows: [] };
       const sources = resolve(ctx.audience);
-      if (!sources.length) return { title: "Google Calendar", state: "disconnected", rows: [] };
+      const batches = feeds(ctx.audience, ctx.now);
+      if (!sources.length && !batches.length)
+        return { title: "Calendar", state: "disconnected", rows: [] };
       const signal = AbortSignal.any([ctx.signal, AbortSignal.timeout(8_000)]);
       signal.throwIfAborted();
       const results = await Promise.all(
@@ -165,11 +170,11 @@ export function calendarProvider(
       );
       const responses = results.flat();
       const successful = responses.filter((r) => r.status === "fulfilled");
-      if (!successful.length)
+      if (!successful.length && !batches.some((b) => b.items))
         throw (
           responses.find((r) => r.status === "rejected")?.reason ?? Error("No calendar selected")
         );
-      const partial = successful.length !== responses.length;
+      const partial = successful.length !== responses.length || batches.some((b) => b.failed);
       const date = new Intl.DateTimeFormat("sv-SE", { timeZone: ctx.timeZone });
       const time = new Intl.DateTimeFormat("en-US", {
         timeZone: ctx.timeZone,
@@ -179,7 +184,10 @@ export function calendarProvider(
       });
       const today = date.format(ctx.now);
       // Use local civil dates for all-day items, absolute times for timed items.
-      const items = successful.flatMap((r) => r.value);
+      const items: CalendarItem[] = [
+        ...successful.flatMap((r) => r.value),
+        ...batches.flatMap((b) => b.items ?? []),
+      ];
       const key = (item: (typeof items)[number]) =>
         "date" in item.start ? item.start.date : Date.parse(item.start.dateTime);
       const ordering = (item: (typeof items)[number]) =>

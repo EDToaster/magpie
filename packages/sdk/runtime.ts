@@ -9,6 +9,7 @@ type Host = {
   onChange: (household: string) => void;
 };
 type Entry = {
+  kind: string;
   next: number;
   expires: number;
   data?: unknown;
@@ -58,7 +59,7 @@ export class Runtime {
           .sort()
           .map((k) => [k, options[k]]),
       ]);
-      const entry = this.touch(key);
+      const entry = this.touch(key, kind);
       if (!entry.cancel && Date.now() >= entry.next)
         this.start(household, entry, manifest, this.host.providers[kind], options, ctx);
       if (Date.now() < entry.expires) {
@@ -75,7 +76,7 @@ export class Runtime {
     }
   }
 
-  private touch(key: string): Entry {
+  private touch(key: string, kind: string): Entry {
     const cached = this.cache.get(key);
     if (cached) this.cache.delete(key);
     else if (this.cache.size >= maxEntries) {
@@ -83,7 +84,7 @@ export class Runtime {
       this.cache.get(oldest)?.cancel?.();
       this.cache.delete(oldest);
     }
-    const entry = cached ?? { next: 0, expires: 0, failed: false };
+    const entry = cached ?? { kind, next: 0, expires: 0, failed: false };
     this.cache.set(key, entry);
     return entry;
   }
@@ -142,9 +143,12 @@ export class Runtime {
     }
   }
 
-  clear() {
-    for (const entry of this.cache.values()) entry.cancel?.();
-    this.cache.clear();
+  clear(kind?: string) {
+    for (const [key, entry] of this.cache)
+      if (!kind || entry.kind === kind) {
+        entry.cancel?.();
+        this.cache.delete(key);
+      }
   }
   close() {
     this.closed = true;

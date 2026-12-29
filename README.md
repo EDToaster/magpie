@@ -17,7 +17,7 @@ Open [the mirror](http://127.0.0.1:4174/) and click the glass to open Studio, or
 
 **Keep the simulator on loopback.** There is no authentication or pairing yet. Anyone with access to the server can select either resident, see that resident's events and edit their settings. Don't expose it to the internet.
 
-Morning and Evening use sample data. Live uses the browser clock, [Open-Meteo weather](docs/weather.md) and optional [read-only Google Calendar](docs/gcal.md). Calendar access requires a server-side connection for each resident. The hosted preview blocks personal events. Presence, recognition and departures are simulated in every mode.
+Morning and Evening use sample data. Live uses the browser clock, [Open-Meteo weather](docs/weather.md) and an optional [read-only agenda](docs/gcal.md) from iCal subscriptions, Google Calendar, or both. The hosted preview blocks personal events. Presence, recognition and departures are simulated in every mode.
 
 ### Private household mode
 
@@ -76,4 +76,4 @@ The first command runs unit tests, strict TypeScript and the Vite build. The bro
 
 ## Still to build
 
-[Google Calendar setup](docs/gcal.md) supports pairing a trusted browser and connecting two accounts to one resident. General Studio editing is not authenticated. A Rust agent and vision pipeline are still ahead. The [hardware checklist](docs/hardware.md#bench-checklist) describes how to test a physical mirror.
+[Calendar setup](docs/gcal.md) supports pairing a trusted browser and connecting up to six subscription feeds and two Google accounts to one resident. General Studio editing is not authenticated. A Rust agent and vision pipeline are still ahead. The [hardware checklist](docs/hardware.md#bench-checklist) describes how to test a physical mirror.

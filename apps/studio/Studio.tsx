@@ -295,7 +295,7 @@ function Workspace({
       {data.period === "live" &&
         data.tiles.some((t) => t.kind === "gcal" && t.status === "error") && (
           <p className="hint">
-            Google Calendar is unavailable. Live events require a calendar connection on the mirror.
+            Calendar unavailable. Check your subscriptions or Google connection.
           </p>
         )}
       {data.calendarSetup && <CalendarAccounts />}

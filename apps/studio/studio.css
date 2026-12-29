@@ -201,6 +201,35 @@
   font-weight: 500;
   flex: 1;
 }
+.studio .ical-feeds strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 500;
+}
+.studio .ical-feeds .feed-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.studio .accounts .feed-form label {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.studio .accounts .feed-form :is(input, select) {
+  width: 100%;
+}
+.studio .google-connections {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+}
+.studio .accounts .google-connections summary {
+  color: var(--subtle);
+  font-size: 13px;
+}
 .studio .accounts small {
   display: block;
   overflow-wrap: anywhere;

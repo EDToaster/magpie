@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { authorization, authorize } from "./google";
+import { Subscriptions, feedURL, readFeed } from "./subscriptions";
 import { displaySeconds, nonce, Vault, type Slot } from "./vault";
 
 export type CalendarSetup = { origin: string; resident: "alex" | "sam"; directory: string };
@@ -19,6 +20,18 @@ const actions = z.discriminatedUnion("action", [
   z.object({ action: z.literal("status") }),
   z.object({ action: z.literal("pair"), code: z.string().min(1).max(80) }),
   z.object({ action: z.literal("forget") }),
+  z.strictObject({
+    action: z.literal("subscribe"),
+    slot,
+    url: z.string().trim().min(1).max(4096),
+    name: z
+      .string()
+      .trim()
+      .max(32)
+      .regex(/^[\p{L}\p{N} ._&'-]*$/u)
+      .optional(),
+  }),
+  z.strictObject({ action: z.literal("unsubscribe"), id: z.string().uuid() }),
   z.object({
     action: z.literal("client"),
     web: z.object({
@@ -36,6 +49,7 @@ export function registerCalendars(
   server: FastifyInstance,
   setup: CalendarSetup,
   changed: (connected: boolean) => void,
+  zone: string,
 ) {
   const { origin } = setup;
   if (new URL(origin).origin !== origin || !origin.startsWith("https://"))
@@ -43,6 +57,16 @@ export function registerCalendars(
   const host = new URL(origin).host;
   const redirect = origin + "/auth/google/callback";
   const vault = new Vault(setup.directory);
+  const subscriptions = new Subscriptions(zone, () => changed(false));
+  const stop = new AbortController();
+  server.addHook("onReady", async () => {
+    for (const feed of vault.data.feeds ?? []) subscriptions.watch(feed);
+  });
+  server.addHook("onClose", async () => {
+    stop.abort();
+    subscriptions.close();
+  });
+  let checking = false;
   const pending = new Map<
     string,
     { device: string; slot: Slot; verifier: string; expires: number }
@@ -102,9 +126,47 @@ export function registerCalendars(
       return {
         ...access,
         configured: !!client,
+        feeds: (vault.data.feeds ?? []).map((f) => subscriptions.status(f)),
         Personal: visible("Personal"),
         Work: visible("Work"),
       };
+    }
+    if (body.action === "subscribe") {
+      if (checking) return reply.code(409).send({ reason: "checking" });
+      let url: string;
+      try {
+        url = feedURL(body.url).href;
+      } catch {
+        return reply.code(400).send({ reason: "address" });
+      }
+      const existing = vault.data.feeds ?? [];
+      if (existing.some((f) => f.url === url)) return reply.code(409).send({ reason: "duplicate" });
+      if (existing.length >= 6) return reply.code(409).send({ reason: "limit" });
+      checking = true;
+      try {
+        const reading = await readFeed(url, zone, stop.signal);
+        if (!vault.access(device).admin) return reply.code(403).send({});
+        const feed = { id: crypto.randomUUID(), slot: body.slot, url, name: body.name };
+        vault.update((s) => {
+          (s.feeds ??= []).push(feed);
+        });
+        subscriptions.watch(feed, reading);
+      } catch {
+        return reply.code(422).send({ reason: "unavailable" });
+      } finally {
+        checking = false;
+      }
+      changed(true);
+      return { ok: true };
+    }
+    if (body.action === "unsubscribe") {
+      if (!vault.data.feeds?.some((f) => f.id === body.id)) return reply.code(404).send({});
+      vault.update((s) => {
+        s.feeds = s.feeds?.filter((f) => f.id !== body.id);
+      });
+      subscriptions.remove(body.id);
+      changed(false);
+      return { ok: true };
     }
     if (body.action === "client") {
       const { client_id, client_secret, redirect_uris } = body.web;
@@ -187,5 +249,5 @@ export function registerCalendars(
       return go("failed");
     }
   });
-  return vault;
+  return { vault, subscriptions };
 }

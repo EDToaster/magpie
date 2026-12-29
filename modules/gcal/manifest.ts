@@ -25,8 +25,8 @@ export type Config = z.infer<typeof config>;
 export const manifest = defineModule<Config, Agenda>({
   kind: "gcal",
   role: "feature",
-  title: "Google Calendar",
-  description: "Ongoing and upcoming events from your calendar.",
+  title: "Calendar",
+  description: "Ongoing and upcoming events from iCal and Google Calendar.",
   public: false,
   version: 1,
   variants: ["glance", "compact", "standard", "expanded", "focus"],
