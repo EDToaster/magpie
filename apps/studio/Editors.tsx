@@ -136,6 +136,7 @@ export function ModuleEditor({ profile, item, save, cancel }: EditorProps & { it
   const affected = profile.views.filter((v) => v.modules.includes(item.id));
   function remove() {
     save({
+      ...profile,
       modules: profile.modules.filter((m) => m.id !== item.id),
       views: profile.views.map((v) => ({
         ...v,

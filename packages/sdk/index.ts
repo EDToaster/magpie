@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Manifest, Profile } from "./contract";
+import { themes } from "./contract";
 
 export * from "./contract";
 
@@ -107,6 +108,7 @@ export function createRegistry(manifests: Manifest[]) {
   });
   const profile: z.ZodType<Profile> = z
     .strictObject({
+      theme: z.enum(themes).optional(),
       modules: z
         .array(registered)
         .min(1)

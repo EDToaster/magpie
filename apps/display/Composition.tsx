@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Module } from "../../modules/renderers";
 import { layout } from "../../packages/layout/engine";
-import type { Candidate, Tile } from "../../packages/sdk/contract";
+import type { Candidate, Tile, Theme } from "../../packages/sdk/contract";
+import { ThemedScene } from "./themes/ThemedScene";
 import "./composition.css";
 
 type Props = {
+  theme: Theme;
   candidates: Candidate[];
   tiles: Tile[];
   focus: string | null;
@@ -12,7 +14,7 @@ type Props = {
   manual: boolean;
 };
 
-export function Composition({ candidates, tiles, focus, visible, manual }: Props) {
+export function Composition({ theme, candidates, tiles, focus, visible, manual }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
@@ -34,34 +36,45 @@ export function Composition({ candidates, tiles, focus, visible, manual }: Props
   return (
     <div
       ref={root}
-      className="composition adaptive"
+      className={theme === "original" ? "composition adaptive" : "composition scenic"}
+      data-theme={theme}
       aria-hidden={!visible}
       inert={!visible}
       data-columns={columns.length}
       data-count={placements.length}
       data-dense={features.length > 1}
     >
-      {columns.map((column) => (
-        <div className="reading-stack" key={column}>
-          {placements
-            .filter((p) => p.column === column)
-            .sort((a, b) => a.row - b.row)
-            .map(({ id, variant }) => {
-              const { role } = available.find((c) => c.id === id)!;
-              return (
-                <section
-                  key={id}
-                  className={role === "anchor" ? "clock" : role}
-                  data-module={id}
-                  data-variant={variant}
-                  aria-live={role === "feature" ? "polite" : undefined}
-                >
-                  <Module tile={models.get(id)!} variant={variant} />
-                </section>
-              );
-            })}
-        </div>
-      ))}
+      {theme !== "original" ? (
+        <ThemedScene
+          key={theme}
+          theme={theme}
+          placements={placements}
+          candidates={available}
+          models={models}
+        />
+      ) : (
+        columns.map((column) => (
+          <div className="reading-stack" key={column}>
+            {placements
+              .filter((p) => p.column === column)
+              .sort((a, b) => a.row - b.row)
+              .map(({ id, variant }) => {
+                const { role } = available.find((c) => c.id === id)!;
+                return (
+                  <section
+                    key={id}
+                    className={role === "anchor" ? "clock" : role}
+                    data-module={id}
+                    data-variant={variant}
+                    aria-live={role === "feature" ? "polite" : undefined}
+                  >
+                    <Module tile={models.get(id)!} variant={variant} />
+                  </section>
+                );
+              })}
+          </div>
+        ))
+      )}
     </div>
   );
 }

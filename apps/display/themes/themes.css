@@ -1,0 +1,184 @@
+.glass .composition.scenic {
+  width: min(98cqw, 174cqh);
+  aspect-ratio: 16/9;
+  container-type: size;
+  --soft: #eae8fa;
+  color: #fffaf8;
+  font-weight: 360;
+}
+.glass .scenic[aria-hidden="true"] {
+  opacity: 0;
+}
+.glass .scenic[data-theme="river-stones"] {
+  color: #223331;
+  --soft: #364846;
+}
+.glass .scenic[data-theme="silk"] {
+  color: #40233e;
+  --soft: #523352;
+}
+.scene,
+.scenery {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.scene {
+  animation: scene-reveal 0.6s var(--flow);
+}
+@keyframes scene-reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.scenery {
+  animation: breathe 12s ease-in-out alternate infinite;
+}
+@keyframes breathe {
+  from {
+    transform: translateY(0.18%) scale(0.996);
+  }
+  to {
+    transform: translateY(-0.28%) scale(1.008);
+  }
+}
+[aria-hidden="true"] .scenery {
+  animation-play-state: paused;
+}
+.scene .inset {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.scene .readings {
+  flex: none;
+  width: max-content;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55em;
+}
+.scene .clock-face {
+  display: flex;
+  flex-direction: column;
+}
+.scene .clock-face .time {
+  font-weight: 280;
+  font-size: calc(4.9em * var(--clock-scale));
+  line-height: 1.02;
+  margin: 0;
+  gap: 0.04em;
+}
+.scene .time small {
+  font-size: 0.21em;
+  margin-left: 0.2em;
+}
+.scene .clock-face .date {
+  order: 1;
+  font-size: 1em;
+  margin-top: 0.28em;
+  color: inherit;
+  font-weight: 350;
+  letter-spacing: 0;
+}
+.scenic:is([data-theme="silk"], [data-theme="soundings"]) .time,
+.scenic:is([data-theme="daybreak"], [data-theme="river-stones"]) .date {
+  font-family: Georgia, serif;
+}
+.scenic[data-theme="silk"] .clock-face {
+  flex-direction: row;
+  align-items: center;
+  gap: 1.2em;
+}
+.scenic[data-theme="silk"] .clock-face .clock-zone {
+  order: 2;
+}
+.scenic[data-theme="afterglow"] .date {
+  order: -1;
+  margin: 0 0 0.2em;
+}
+.scenic[data-theme="daybreak"] .readings {
+  text-shadow: 0 1px 0.24em #272653a8;
+}
+.scene .weather-module {
+  font-size: 1em;
+  gap: 0.22em;
+}
+.scene .weather {
+  font-size: 1.25em;
+  gap: 0.38em;
+  font-weight: 440;
+}
+.scene .weather svg {
+  width: 1.17em;
+  height: 1.17em;
+}
+.scene .weather span {
+  font-size: 0.8em;
+  font-weight: 370;
+  color: inherit;
+}
+.scenic[data-count="1"] .weather-module:not([data-size="focus"]) .weather {
+  font-size: 1.5em;
+}
+.scene .weather-module[data-size="focus"] .weather {
+  flex-direction: row;
+  gap: 0.42em;
+}
+.scene .weather-credit {
+  font-size: 0.6em;
+}
+.scene .weather-hours {
+  margin-top: 0.15em;
+}
+.scene .feature {
+  width: 15em;
+  white-space: normal;
+  font-weight: 400;
+}
+.scene .feature h1 {
+  font-size: 1.07em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  margin: 0 0 0.43em;
+}
+.scene .feature ol {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.34em;
+}
+.scene .feature li {
+  white-space: nowrap;
+  overflow: hidden;
+  font-weight: 380;
+}
+.scene .feature li::before {
+  display: none;
+}
+.scene .feature time {
+  min-width: 4em;
+  flex: none;
+  font-size: 0.94em;
+  margin-right: 0.45em;
+}
+.scene .feature p {
+  line-height: 1.23;
+}
+.scene .feature[data-variant="focus"] {
+  width: 19em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scenic .scene,
+  .scenic .scenery {
+    animation: none;
+  }
+}

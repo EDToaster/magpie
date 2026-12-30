@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675">
+  <defs>
+    <radialGradient id="p2-oat" cx="0.34" cy="0.26" r="0.86">
+      <stop offset="0" stop-color="#f1e9da"/><stop offset="0.58" stop-color="#e2d6bf"/><stop offset="1" stop-color="#cdbd9f"/>
+    </radialGradient>
+    <radialGradient id="p2-blue" cx="0.34" cy="0.24" r="0.86">
+      <stop offset="0" stop-color="#c9d7e2"/><stop offset="0.58" stop-color="#a9bccb"/><stop offset="1" stop-color="#8ea3b5"/>
+    </radialGradient>
+    <radialGradient id="p2-cel" cx="0.34" cy="0.24" r="0.86">
+      <stop offset="0" stop-color="#d3e3d3"/><stop offset="0.58" stop-color="#b6ceba"/><stop offset="1" stop-color="#97b39f"/>
+    </radialGradient>
+    <path id="p2-base" d="M112 470 C104 382 192 320 334 312 C478 304 642 318 692 398 C730 458 712 560 620 592 C520 622 282 614 190 590 C128 574 116 532 112 470 Z"/>
+    <path id="p2-weather" d="M440 262 C438 202 520 160 622 158 C724 156 802 190 802 250 C802 304 740 334 642 336 C544 338 442 320 440 262 Z"/>
+    <path id="p2-event" d="M760 522 C754 462 822 426 922 425 C1030 424 1098 462 1096 522 C1094 580 1030 606 926 606 C820 606 766 578 760 522 Z"/>
+    <path id="p2-c1" d="M838 400 C836 368 880 350 930 351 C986 352 1016 372 1012 401 C1010 426 974 437 924 436 C870 435 840 424 838 400 Z"/>
+    <path id="p2-c2" d="M880 330 C879 306 905 292 936 293 C968 294 986 311 983 333 C981 352 960 360 932 359 C902 358 881 351 880 330 Z"/>
+    <path id="p2-c3" d="M914 272 C913 256 929 246 946 247 C964 248 973 260 971 275 C969 290 956 297 941 296 C923 295 915 287 914 272 Z"/>
+    <clipPath id="p2-clip-base"><use href="#p2-base"/></clipPath>
+    <clipPath id="p2-clip-event"><use href="#p2-event"/></clipPath>
+    <clipPath id="p2-clip-c1"><use href="#p2-c1"/></clipPath>
+    <clipPath id="p2-clip-c2"><use href="#p2-c2"/></clipPath>
+  </defs>
+<style>
+#solo:target .pair-only, #solo:target .trio-only, #duo:target .trio-only { display:none }
+#duo:target .pair { transform:translate(146px,-40px) }
+#solo:target .oat { transform:translate(190px,-125px) }
+</style>
+<g id="solo"><g id="duo"><g class="pair">
+<g class="pair-only">
+  <g class="drift">
+    <g fill="none" stroke="#b6ceba" stroke-linecap="round">
+      <ellipse cx="238" cy="246" rx="26" ry="6" stroke-width="2" opacity="0.75"/>
+      <ellipse cx="238" cy="247" rx="62" ry="14" stroke-width="1.6" opacity="0.5"/>
+      <path d="M128 244 C136 266 186 280 238 280 C292 280 340 266 348 244" stroke-width="1.3" opacity="0.3"/>
+    </g>
+    <path d="M218 180 C217 166 229 158 242 159 C256 160 263 170 261 182 C259 193 249 198 239 197 C226 196 219 191 218 180 Z" fill="url(#p2-blue)"/>
+    <path d="M227 170 C232 165 239 164 245 166" fill="none" stroke="#dbe5ee" stroke-width="2" stroke-linecap="round"/>
+    <path d="M240 210 L240 222" stroke="#b6ceba" stroke-width="1.5" stroke-linecap="round" opacity="0.5"/>
+  </g>
+</g><g class="oat">
+  <use href="#p2-base" fill="url(#p2-oat)"/>
+  <g clip-path="url(#p2-clip-base)">
+    <ellipse class="pair-only" cx="636" cy="334" rx="150" ry="16" fill="#b9a988" opacity="0.45"/>
+    <path d="M560 600 C620 586 676 548 700 496" fill="none" stroke="#c9b899" stroke-width="2" stroke-linecap="round"/>
+    <g fill="#bfae8f" opacity="0.7">
+      <circle cx="636" cy="520" r="2.2"/><circle cx="652" cy="548" r="1.6"/><circle cx="612" cy="560" r="2"/><circle cx="668" cy="468" r="1.5"/><circle cx="600" cy="580" r="1.4"/>
+    </g>
+  </g>
+  <path d="M136 404 C164 356 232 334 320 326" fill="none" stroke="#f6f0e4" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+</g><g class="pair-only">
+  <use href="#p2-weather" fill="url(#p2-blue)"/>
+  <path d="M470 228 C490 192 540 174 600 170" fill="none" stroke="#d3dfe8" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+  <path d="M520 326 C600 336 700 330 760 300" fill="none" stroke="#91a6b8" stroke-width="2" stroke-linecap="round"/>
+</g></g><g class="trio-only" transform="translate(-176 -149) scale(1.18 1.2)">
+  <use href="#p2-event" fill="url(#p2-cel)"/>
+  <g clip-path="url(#p2-clip-event)">
+    <ellipse cx="926" cy="432" rx="92" ry="12" fill="#8faa96" opacity="0.5"/>
+    <path d="M1000 596 C1050 580 1086 552 1094 512" fill="none" stroke="#9db8a3" stroke-width="2" stroke-linecap="round"/>
+  </g>
+  <path d="M790 480 C808 452 850 438 900 434" fill="none" stroke="#e1ece1" stroke-width="3" stroke-linecap="round" opacity="0.75"/>
+  <use href="#p2-c1" fill="url(#p2-oat)"/>
+  <g clip-path="url(#p2-clip-c1)"><ellipse cx="932" cy="357" rx="54" ry="8" fill="#b9a988" opacity="0.5"/></g>
+  <use href="#p2-c2" fill="url(#p2-blue)"/>
+  <g clip-path="url(#p2-clip-c2)"><ellipse cx="942" cy="297" rx="30" ry="6" fill="#7f95a8" opacity="0.5"/></g>
+  <use href="#p2-c3" fill="url(#p2-cel)"/>
+  <path d="M856 386 C870 368 896 360 922 359" fill="none" stroke="#f4ede0" stroke-width="2.5" stroke-linecap="round" opacity="0.8"/>
+  <path d="M894 318 C902 306 914 301 928 300" fill="none" stroke="#d3dfe8" stroke-width="2" stroke-linecap="round" opacity="0.8"/>
+</g></g></g>
+</svg>

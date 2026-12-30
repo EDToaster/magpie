@@ -38,8 +38,10 @@ import {
 } from "./Editors";
 import "./studio.css";
 import { CalendarAccounts } from "./CalendarAccounts";
+import { ThemePicker, type Preview } from "./ThemePicker";
 
 type Props = {
+  onPreview: Preview;
   profiles: readonly Audience[];
   data: Snapshot | null;
   status: Status;
@@ -59,10 +61,11 @@ const modes = [
   ["evening", "Evening", CloudMoon],
   ["live", "Live", Radio],
 ] as const;
-const tabs = ["Modules", "Views", "Catalog"] as const;
+const tabs = ["Modules", "Views", "Catalog", "Themes"] as const;
 type Tab = (typeof tabs)[number];
 
 export default function Studio({
+  onPreview,
   profiles,
   data,
   status,
@@ -144,7 +147,13 @@ export default function Studio({
               </div>
             )}
             {data.settings ? (
-              <Workspace key={data.audience} profile={data.settings} data={data} send={send} />
+              <Workspace
+                key={data.audience}
+                profile={data.settings}
+                data={data}
+                send={send}
+                onPreview={onPreview}
+              />
             ) : (
               <p className="hint">Public view. Choose a resident to edit personal modules.</p>
             )}
@@ -189,15 +198,19 @@ function summary(item: Instance) {
 }
 
 function Workspace({
+  onPreview,
   profile,
   data,
   send,
 }: {
+  onPreview: Preview;
   profile: Profile;
   data: Snapshot;
   send: Props["send"];
 }) {
-  const [tab, setTab] = useState<Tab>("Modules");
+  const [tab, setTab] = useState<Tab>(
+    new URLSearchParams(location.search).get("tab") === "themes" ? "Themes" : "Modules",
+  );
   const [sorting, sort] = useState(false);
   const [editor, edit] = useState<{ id?: string; revision: number } | null>(null);
   const { settingsRevision: revision, audience } = data;
@@ -312,6 +325,13 @@ function Workspace({
         ) : (
           <ViewEditor {...props} item={views.find((v) => v.id === current.id)} />
         )
+      ) : tab === "Themes" ? (
+        <ThemePicker
+          key={revision}
+          current={profile.theme ?? "original"}
+          onPreview={onPreview}
+          apply={(theme) => save({ ...profile, theme })}
+        />
       ) : tab === "Catalog" ? (
         <>
           <p className="hint">

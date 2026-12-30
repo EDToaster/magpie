@@ -28,6 +28,55 @@ async function stop() {
 }
 test.afterEach(stop);
 
+test("theme drafts stay local and apply only to the selected resident", async ({
+  page,
+  context,
+}) => {
+  const url = await start();
+  const mirror = await context.newPage();
+  await Promise.all([page.goto(url + "/?tab=themes#studio"), mirror.goto(url)]);
+  await page.bringToFront();
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  const display = page.locator("main .composition");
+  const peer = mirror.locator("main .composition");
+  await expect(display).toHaveAttribute("data-theme", "original");
+  for (const name of ["River Stones", "Soundings", "Daybreak", "Silk", "Afterglow"]) {
+    await click(name);
+    await expect(display).toHaveAttribute("data-theme", name.toLowerCase().replace(" ", "-"));
+    await expect(display).toContainText("Design review");
+    await expect(peer).toHaveAttribute("data-theme", "original");
+    await expect
+      .poll(() => display.locator("img").evaluate((el: HTMLImageElement) => el.naturalWidth))
+      .toBeGreaterThan(0);
+    if (name === "Silk" || name === "River Stones") {
+      const colour = await display.locator(".time").evaluate((el) => getComputedStyle(el).color);
+      expect(colour).toBe(name === "Silk" ? "rgb(64, 35, 62)" : "rgb(34, 51, 49)");
+    }
+  }
+  await click("Cancel");
+  await expect(display).toHaveAttribute("data-theme", "original");
+  await click("Daybreak");
+  await click("Modules");
+  await expect(display).toHaveAttribute("data-theme", "original");
+  await click("Themes");
+  await click("River Stones");
+  await click("Apply theme");
+  await expect(peer).toHaveAttribute("data-theme", "river-stones");
+  await page.reload();
+  await expect(display).toHaveAttribute("data-theme", "river-stones");
+  await click("Silk");
+  await click("Sam");
+  await expect(display).toHaveAttribute("data-theme", "original");
+  await click("Guest");
+  await expect(page.getByRole("button", { name: "Themes" })).toHaveCount(0);
+  await click("Alex");
+  await expect(display).toHaveAttribute("data-theme", "river-stones");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await click("Original");
+  await click("Apply theme");
+  await expect(peer).toHaveAttribute("data-theme", "original");
+});
+
 test("Studio can add and remove a private subscription without a Google client", async ({
   page,
 }) => {

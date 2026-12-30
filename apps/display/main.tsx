@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { WifiOff } from "lucide-react";
 import type { Action, Snapshot } from "../../packages/protocol";
+import type { Theme } from "../../packages/sdk/contract";
 import { Composition } from "./Composition";
 import { connect, type Status } from "./connection";
 import { createLight, still } from "./light";
@@ -15,6 +16,7 @@ function App() {
   const [data, setData] = useState<Snapshot | null>(null);
   const [status, setStatus] = useState<Status>("connecting");
   const [studio, setStudio] = useState(location.hash === "#studio");
+  const [preview, setPreview] = useState<Theme | null>(null);
   const [sleeping, sleep] = useState(false);
   const [sensing, setSensing] = useState(true);
   const [disconnected, disconnect] = useState(false);
@@ -43,6 +45,7 @@ function App() {
   function send(action: Action) {
     setError("");
     if (!online) return;
+    if (action.type === "audience" || action.type === "leave") setPreview(null);
     if (action.type === "audience") {
       target.current = action.value;
       sleep(false);
@@ -91,6 +94,7 @@ function App() {
   useEffect(() => {
     const receive = (next: Snapshot | null, state: Status) => {
       if (!next) {
+        setPreview(null);
         clearTimeout(timer.current);
         setSensing(false);
         target.current = null;
@@ -169,6 +173,9 @@ function App() {
         {ready && (
           <Composition
             key={data.audience}
+            theme={
+              data.settings && studio && preview ? preview : (data.settings?.theme ?? "original")
+            }
             candidates={data.candidates}
             tiles={data.tiles}
             focus={data.focus}
@@ -193,6 +200,7 @@ function App() {
       {studio && (
         <Suspense fallback={null}>
           <Studio
+            onPreview={setPreview}
             {...{
               profiles,
               data,

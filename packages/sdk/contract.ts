@@ -52,7 +52,16 @@ export type Instance = {
   priority: number;
 };
 export type View = { id: string; name: string; modules: string[] };
-export type Profile = { modules: Instance[]; views: View[] };
+export const themes = [
+  "original",
+  "river-stones",
+  "soundings",
+  "daybreak",
+  "silk",
+  "afterglow",
+] as const;
+export type Theme = (typeof themes)[number];
+export type Profile = { modules: Instance[]; views: View[]; theme?: Theme };
 export type Candidate = {
   id: string;
   kind: string;

@@ -21,6 +21,24 @@ function visit() {
 }
 
 describe("a visit", () => {
+  it("accepts existing profiles, validates theme IDs and keeps the choice resident-specific", () => {
+    const { session, settings } = visit();
+    const command = (theme: string) => ({
+      type: "configure",
+      resident: "alex",
+      revision: settings.revision,
+      value: { ...settings.alex, theme },
+    });
+    expect(actions.safeParse(command("missing")).success).toBe(false);
+    const updated = session.update(actions.parse(command("soundings")), settings);
+    expect(updated.alex).toEqual({ ...settings.alex, theme: "soundings" });
+    expect(snapshot.parse(session.snapshot(updated)).settings?.theme).toBe("soundings");
+    session.selectAudience("sam");
+    expect(snapshot.parse(session.snapshot(updated)).settings?.theme).toBeUndefined();
+    session.selectAudience("guest");
+    expect(session.snapshot(updated).settings).toBeNull();
+  });
+
   it("adapts Home but keeps a manual choice through period changes and focus", () => {
     const { session, settings, kinds, read } = visit();
     expect(kinds()).toEqual(["clock", "weather", "gcal"]);

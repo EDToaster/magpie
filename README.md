@@ -19,6 +19,12 @@ Open [the mirror](http://127.0.0.1:4174/) and click the glass to open Studio, or
 
 Morning and Evening use sample data. Live uses the browser clock, [Open-Meteo weather](docs/weather.md) and an optional [read-only agenda](docs/gcal.md) from iCal subscriptions, Google Calendar, or both. The hosted preview blocks personal events. Presence, recognition and departures are simulated in every mode.
 
+### Resident themes
+
+Open Studio (click the glass or press C), choose a resident and select **Themes**. Preview River Stones, Soundings, Daybreak, Silk or Afterglow with the current modules. Apply theme saves this resident’s choice on connected displays. Cancel or leave the tab to discard a preview. Apply Original to return to plain black glass.
+
+The optional profile field `theme` accepts `original`, `river-stones`, `soundings`, `daybreak`, `silk` or `afterglow`. Existing profiles default to Original. Guest and Shared never inherit a personal theme. The artwork is local SVG, with live module renderers positioned separately. Motion follows the display’s reduced-motion setting.
+
 ### Private household mode
 
 Set `MAGPIE_HOME` to the absolute path of a private JSON file outside the repository. Give it a separate `MAGPIE_DB`, and keep the service behind a trusted private reverse proxy that preserves Host and supports WebSockets. Household mode is still unauthenticated. Never use it with the hosted preview.
